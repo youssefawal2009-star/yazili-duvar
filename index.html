@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Yazılı Duvarı</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#F6F4EF">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,8 +16,8 @@
 <div class="kilit" id="kilit">
   <form class="kilit-kutu" id="kilitForm" autocomplete="on">
     <img src="icon-192.png" alt="">
-    <h1 class="t-1">Yazılı Duvarı</h1>
-    <p class="t-alt soluk">Devam etmek için şifreni gir.</p>
+    <h1>Yazılı Duvarı</h1>
+    <p class="soluk">Devam etmek için şifreni gir.</p>
     <input type="text" name="username" value="yazili-duvari" autocomplete="username" hidden>
     <div class="sifre-sat">
       <input type="password" id="sifre" name="password" placeholder="Şifre" autocomplete="current-password" autofocus>
@@ -27,21 +27,15 @@
     <div class="kilit-hata" id="kilitHata"></div>
   </form>
 </div>
-<header class="ust gizli" id="ust">
-  <div class="ust-ic">
+<div class="uygulama gizli" id="uygulama">
+  <header class="ust">
     <div class="marka"><img src="icon-192.png" alt=""><b>Yazılı Duvarı</b></div>
-    <nav class="segment" id="sekmeler">
-      <i></i>
-      <button data-s="bugun" class="aktif">Bugün</button>
-      <button data-s="kartlar">Kartlar</button>
-      <button data-s="ozetler">Özetler</button>
-      <button data-s="harita">Yol Haritası</button>
-      <button data-s="ayarlar">Ayarlar</button>
-    </nav>
-    <div class="durumlar" id="ustBilgi"></div>
-  </div>
-</header>
-<main id="icerik"></main>
+    <div class="ust-sag" id="ustBilgi"></div>
+  </header>
+  <nav class="yan" id="yan"></nav>
+  <main id="icerik"></main>
+</div>
+<div class="katman" id="katman"></div>
 <div id="bildirim" class="hud" role="status"></div>
 <script src="app.js"></script>
 </body>
