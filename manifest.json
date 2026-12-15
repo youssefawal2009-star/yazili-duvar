@@ -1,6 +1,6 @@
 {
-  "name": "Yazılı Duvarı",
-  "short_name": "Yazılı Duvarı",
+  "name": "Yolum",
+  "short_name": "Yolum",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

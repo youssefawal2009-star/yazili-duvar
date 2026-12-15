@@ -1,8 +1,8 @@
-/* Yazılı Duvarı v2 — bütün yolculuk tek sayfada. Veriler tarayıcıda (localStorage) durur. */
+/* Yolum (eski adı Yazılı Duvarı) v2 — bütün yolculuk tek sayfada. Veriler tarayıcıda (localStorage) durur. */
 'use strict';
 
 const ANAHTAR = 'yazili-duvar-v1';          // ilerleme anahtarı (v1 ile aynı: ilerleme kaybolmasın)
-const SOZEL = ['edebiyat', 'din', 'inkilap', 'ingilizce'];
+const SOZEL = ['edebiyat', 'din', 'inkilap'];
 const ARALIK = [0, 1, 3, 7, 14];            // kart kutusu → kaç gün sonra tekrar
 const TEKRAR_GUN = [1, 3, 7];               // bitirilen konu kaç gün sonra hatırlansın
 const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -12,7 +12,7 @@ const HARF = 'ABCDE';
 const DENEME_EN_COK = 20;                   // ara denemede en fazla soru
 
 const VARSAYILAN = {
-  sinav: { mat: '2027-01-04', fiz: '2027-01-04', kim: '2027-01-04', bio: '2027-01-04', edebiyat: '2027-01-04', din: '2027-01-04', inkilap: '2027-01-04', ingilizce: '2027-01-04' },
+  sinav: { mat: '2027-01-04', fiz: '2027-01-04', kim: '2027-01-04', bio: '2027-01-04', edebiyat: '2027-01-04', din: '2027-01-04', inkilap: '2027-01-04' },
   kap: 200,          // hafta içi evde kaç dakika (4 tur × 50 dk)
   tatilKap: 300,     // tatil günü
   tatiller: ['2027-01-01'],
@@ -50,6 +50,7 @@ function durumYukle() {
   s = s || {};
   s.ayar = Object.assign({}, VARSAYILAN, s.ayar || {});
   s.ayar.sinav = Object.assign({}, VARSAYILAN.sinav, (s.ayar && s.ayar.sinav) || {});
+  delete s.ayar.sinav.ingilizce; // İngilizce kaldırıldı (2026-12-15)
   s.bitti = s.bitti || {};       // görevId → bitirildiği gün
   s.plan = s.plan || {};         // gün → [görevId]  (yol)
   s.tekrar = s.tekrar || [];     // {g, gun, ok}
@@ -132,7 +133,7 @@ const yt = g => `https://www.youtube.com/watch?v=${g.v}${g.t ? `&t=${g.t}s` : ''
 const is = g => Math.round(g.d * S.ayar.carpan);
 const SAYISAL = () => D.gorev.dersler.map(d => d.id);
 const dersAdi = id => (D.ders[id] || D.sozel[id] || {}).ad || id;
-const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: 'İnkılap', ingilizce: 'İngilizce' })[id] || dersAdi(id);
+const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: 'İnkılap' })[id] || dersAdi(id);
 const dersEmoji = id => (D.ders[id] || D.sozel[id] || {}).emoji || '';
 const renk = id => `var(--r-${id})`;
 const anaGorevler = id => D.ders[id].gorevler.filter(g => !g.ek);
