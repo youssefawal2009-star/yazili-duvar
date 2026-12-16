@@ -578,7 +578,7 @@ function ac(veri) {
 }
 (async function bas() {
   S = durumYukle();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   const v = await kayitliAnahtarlaAc().catch(() => null);
   if (v) return ac(v);
   const form = document.getElementById('kilitForm'); const hata = document.getElementById('kilitHata');
