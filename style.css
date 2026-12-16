@@ -45,7 +45,7 @@ h1,h2,h3,p{margin:0}
 @keyframes salla{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 
 /* ---------- iskelet: üst çubuk + sol menü + içerik ---------- */
-.uygulama{display:grid;grid-template-columns:var(--yan) 1fr;grid-template-rows:var(--ust) 1fr;min-height:100vh}
+.uygulama{display:grid;grid-template-columns:1fr;grid-template-rows:var(--ust) 1fr;min-height:100vh}
 .ust{grid-column:1/-1;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;
   padding:0 20px;background:rgba(246,244,239,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--cizgi)}
 .marka{display:flex;align-items:center;gap:10px;font-size:16px}
@@ -72,7 +72,10 @@ h1,h2,h3,p{margin:0}
 .rozet{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--renk);border-radius:99px;padding:1px 8px;animation:nabiz 1.6s infinite}
 @keyframes nabiz{50%{opacity:.6}}
 
-main{padding:24px 32px 80px;min-width:0;max-width:1100px}
+main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 auto}
+.marka{cursor:pointer;background:none;border:0;padding:0;color:inherit}
+.geri{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;color:var(--soluk);padding:6px 10px;margin:-6px 0 12px -10px;border-radius:10px}
+.geri:hover{background:rgba(31,29,26,.05);color:var(--yazi)}
 
 /* ---------- yol şeridi ---------- */
 .serit{background:var(--kart);border-radius:16px;padding:18px 20px 14px;box-shadow:var(--golge);margin-bottom:16px}
@@ -239,7 +242,7 @@ main{padding:24px 32px 80px;min-width:0;max-width:1100px}
 
 /* ---------- dar ekran ---------- */
 @media (max-width:860px){
-  .uygulama{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
+  .uygulama{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .ust{position:static;height:auto;padding:10px 14px;flex-wrap:wrap}
   .yan{position:static;height:auto;display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-right:0;border-bottom:1px solid var(--cizgi)}
   .yan-baslik{display:none}

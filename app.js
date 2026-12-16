@@ -168,20 +168,6 @@ function ustCiz() {
     <button class="ust-btn kare ${gorunum === 'ayarlar' ? 'secili' : ''}" data-act="git" data-g="ayarlar" aria-label="Ayarlar">⚙︎</button>`;
 }
 
-function yanCiz() {
-  const oge = (id, alt, ek) => `<button class="yan-oge ${gorunum === id ? 'secili' : ''}" data-act="git" data-g="${id}" style="--renk:${renk(id)}">
-      <span class="emo">${dersEmoji(id)}</span><span class="ad">${esc(kisaAd(id))}<small>${alt}</small></span>${ek || ''}</button>`;
-  document.getElementById('yan').innerHTML = `
-    <button class="yan-oge yol ${gorunum === 'yol' ? 'secili' : ''}" data-act="git" data-g="yol">
-      <span class="emo">🗺️</span><span class="ad">Yolum<small>%${Math.round(100 * genelIlerleme())} tamam</small></span></button>
-    <div class="yan-baslik">Evde · video + soru</div>
-    ${SAYISAL().map(id => {
-      const k = kalanVideo(id); const p = dersIlerleme(id); const dn = denemeDurumu(id);
-      return oge(id, k ? `${k} video kaldı` : 'Videolar bitti ✓', (dn && dn.hazir ? '<i class="rozet">Deneme</i>' : ''));
-    }).join('')}
-    <div class="yan-baslik">Okulda · özet + kart</div>
-    ${SOZEL.map(id => { const ks = D.sozel[id].kartlar; return oge(id, `Özet + ${ks.length} kart`); }).join('')}`;
-}
 
 /* ---------- görev satırı ---------- */
 function testCipi(id) { // her videonun kendi 5 sorusu
@@ -496,7 +482,7 @@ function ayarlarCiz() {
 
 /* ---------- ana çizim ---------- */
 function ciz() {
-  ustCiz(); yanCiz();
+  ustCiz();
   let h;
   if (gorunum === 'yol') h = yolCiz();
   else if (gorunum === 'kartlar') h = kartlarCiz();
@@ -504,6 +490,7 @@ function ciz() {
   else if (D.ders[gorunum]) h = sayisalCiz(gorunum);
   else if (D.sozel[gorunum]) h = sozelCiz(gorunum);
   else { gorunum = 'yol'; h = yolCiz(); }
+  if (gorunum !== 'yol') h = '<button class="geri" data-act="git" data-g="yol">← Yolum</button>' + h; // sol panel yok (Yusuf 2026-12-16): ana ekrana dönüş
   document.getElementById('icerik').innerHTML = h;
 }
 function git(g) {
