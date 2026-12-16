@@ -90,7 +90,7 @@ async function coz(k, p) {
 }
 function veriHazirla(ham) {
   const gorev = ham.gorev; const sozel = {};
-  SOZEL.forEach(id => { const x = ham[id]; x.kartlar.forEach((c, i) => c.id = x.kartSurum ? `${x.id}-v${x.kartSurum}-${i}` : `${x.id}-${i}`); sozel[x.id] = x; });
+  SOZEL.forEach(id => { const x = ham[id]; x.kartlar.forEach((c, i) => { const n = c.i ?? i; c.id = x.kartSurum ? `${x.id}-v${x.kartSurum}-${n}` : `${x.id}-${n}`; }); sozel[x.id] = x; });
   const gh = {};
   gorev.dersler.forEach(d => d.gorevler.forEach(g => { g.ders = d.id; gh[g.id] = g; }));
   const konular = ((ham.sorular || {}).konular || []);
@@ -164,11 +164,12 @@ function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Aya
 
 
 /* ---------- görev satırı ---------- */
-function testCipi(id) { // her videonun kendi 5 sorusu
-  const k = D.konu[D.gk[id]];
-  if (!k || !k.sorular.length || D.gh[id].prova) return '';
+const soruluVideo = id => { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova); };
+function testCipi(id) { // her videonun kendi 5 sorusu: "Sorular" tiki + soruları açan tuş
+  if (!soruluVideo(id)) return '';
   const r = S.video[id];
-  return `<button class="cip-test ${r ? 'yapildi' : ''}" data-act="vtest" data-id="${id}">${r ? `📝 ${r.d}/${r.t}` : `📝 ${VIDEO_SORU} soru`}</button>`;
+  return `<button class="tikcip ${r ? 'tamam' : ''}" data-act="sorutik" data-id="${id}" title="${r ? 'Geri almak için tıkla' : 'Çözdüysen işaretle'}"><span class="tik">${TIK}</span>Sorular${r && r.t ? ` ${r.d}/${r.t}` : ''}</button>
+    <button class="soru-btn" data-act="vtest" data-id="${id}">📝 ${VIDEO_SORU} soru</button>`;
 }
 function gorevSatiri(id, tarihGoster) {
   const g = D.gh[id]; const b = !!S.bitti[id];
@@ -176,10 +177,12 @@ function gorevSatiri(id, tarihGoster) {
   if (tarihGoster) {
     if (b) gunYazi = ` · ✓ ${kisaTarih(S.bitti[id])}`;
   }
-  return `<div class="gorev ${b ? 'bitti' : ''}" data-act="gorev" data-id="${id}" style="--renk:${renk(g.ders)}" title="${b ? 'Geri almak için tıkla' : 'Bitirince tıkla'}">
-    <span class="tik">${TIK}</span>
+  const iki = soruluVideo(id); const hepsi = b && (!iki || S.video[id]);
+  return `<div class="gorev ${hepsi ? 'bitti' : ''} ${iki ? 'iki' : ''}" style="--renk:${renk(g.ders)}">
+    ${iki ? '' : `<button class="tik-btn ${b ? 'tamam' : ''}" data-act="gorev" data-id="${id}" aria-label="Bitti"><span class="tik">${TIK}</span></button>`}
     <div class="gv"><div class="gb">${esc(g.b)}</div>
       <div class="ga">${dersEmoji(g.ders)} ${esc(dersAdi(g.ders))} · ${g.d} dk${g.prova ? ' · <span class="etiket">Prova</span>' : ''}${g.ek ? ' · <span class="etiket">Vakit kalırsa</span>' : ''}${gunYazi}</div></div>
+    ${iki ? `<button class="tikcip ${b ? 'tamam' : ''}" data-act="gorev" data-id="${id}" title="${b ? 'Geri almak için tıkla' : 'İzlediysen işaretle'}"><span class="tik">${TIK}</span>Video</button>` : ''}
     ${testCipi(id)}
     <a class="oynat" href="${yt(g)}" target="_blank" rel="noopener" aria-label="Videoyu aç">${OYNAT}</a></div>`;
 }
@@ -254,7 +257,7 @@ function ozetPdf(id) {
 function sozelCiz(id) {
   const o = D.sozel[id]; const kd = kartDurumu(id);
   return `<section class="ders-bas" style="--renk:${renk(id)}">
-      <div><p class="soluk">Sınav ${uzunTarih(S.ayar.sinav[id])} · ${o.ozet.length} bölüm · ${o.kartlar.length} kart</p><h1>${o.emoji} ${esc(o.ad)}</h1></div>
+      <div><p class="soluk">${o.ozet.length} bölüm · ${o.kartlar.length} kart</p><h1>${o.emoji} ${esc(o.ad)}</h1></div>
       <div class="sag-tuslar"><button class="btn ikinci" data-act="pdf" data-d="${id}">📄 PDF indir</button>
       <button class="btn" data-act="kartbasla" data-d="${id}">🃏 Kartlara başla${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button></div></section>
     <article class="metin" style="--renk:${renk(id)}">
@@ -315,7 +318,7 @@ function depoCubugu(id) {
 }
 function kartlarCiz() {
   const secim = (oturum && oturum.ders) || secilenDeste;
-  const sec = `<div class="deste">${['hepsi', ...SOZEL].map(d => `<button class="${d === secim ? 'secili' : ''}" data-act="deste" data-d="${d}">${d === 'hepsi' ? 'Hepsi' : dersEmoji(d) + ' ' + esc(kisaAd(d))}</button>`).join('')}</div>`;
+  const sec = ''; // başka derslerin destesine geçiş yok (Yusuf 2026-12-16)
   let govde;
   if (oturum && oturum.i < oturum.sira.length) {
     const c = oturum.sira[oturum.i];
@@ -329,15 +332,15 @@ function kartlarCiz() {
   } else if (oturum) {
     govde = `<div class="tebrik"><div style="font-size:48px">🎉</div><h2>Oturum bitti</h2>
       <p class="soluk">✓ ${oturum.dogru} bildin · ✕ ${oturum.yanlis} bilemedin. Bilemediklerin yarın yine gelecek.</p>
-      <button class="btn ikinci" data-act="git" data-g="yol">Yolum’a dön</button></div>`;
+      <button class="btn ikinci" data-act="git" data-g="${secim !== 'hepsi' ? secim : 'yol'}">${secim !== 'hepsi' ? '← ' + esc(kisaAd(secim)) : 'Yolum’a dön'}</button></div>`;
   } else {
     const kd = kartDurumu(secim);
     govde = `<div class="kart-giris"><div><h2>Deste</h2><p class="soluk"><b style="color:var(--turuncu)">${kd.vadeli}</b> tekrar · <b style="color:var(--mavi)">${kd.yeni}</b> görmediğin · destede ${kd.toplam} kart</p>
         <p class="soluk kucuk">Sınır yok: istediğin kadar çalış, istediğin yerde bırak. Bildiğin kart 3–14 gün sonra, bilemediğin ertesi gün tekrar gelir.</p></div>
         <div class="sag-btn"><button class="btn" data-act="kartbasla" data-d="${secim}">Başla</button><button class="btn ikinci" data-act="hepsi" data-d="${secim}">Bütün deste bir tur</button></div></div>
-      <div class="depolar">${SOZEL.map(id => `<div class="depo-sat" style="--renk:${renk(id)}"><div class="depo-ad">${dersEmoji(id)} ${esc(kisaAd(id))}<span class="soluk"> · sınav ${kisaTarih(S.ayar.sinav[id])} · ${D.sozel[id].kartlar.length} kart</span></div>${depoCubugu(id)}</div>`).join('')}</div>`;
+      <div class="depolar">${SOZEL.filter(id => secim === 'hepsi' || id === secim).map(id => `<div class="depo-sat" style="--renk:${renk(id)}"><div class="depo-ad">${dersEmoji(id)} ${esc(kisaAd(id))}<span class="soluk"> · sınav ${kisaTarih(S.ayar.sinav[id])} · ${D.sozel[id].kartlar.length} kart</span></div>${depoCubugu(id)}</div>`).join('')}</div>`;
   }
-  return `<section class="ders-bas"><div><h1>🃏 Kartlar</h1><p class="soluk">Önce cevabı içinden söyle, sonra çevir. Kendine karşı dürüst ol.</p></div></section>` + sec + govde;
+  return `<section class="ders-bas"><div><h1>🃏 ${secim !== 'hepsi' ? esc(kisaAd(secim)) + ' kartları' : 'Kartlar'}</h1><p class="soluk">Önce cevabı içinden söyle, sonra çevir. Kendine karşı dürüst ol.</p></div></section>` + sec + govde;
 }
 function cevir() {
   if (!oturum || oturum.goster) return;
@@ -485,7 +488,8 @@ function ciz() {
   else if (D.ders[gorunum]) h = sayisalCiz(gorunum);
   else if (D.sozel[gorunum]) h = sozelCiz(gorunum);
   else { gorunum = 'yol'; h = yolCiz(); }
-  if (gorunum !== 'yol') h = '<button class="geri" data-act="git" data-g="yol">← Yolum</button>' + h; // sol panel yok (Yusuf 2026-12-16): ana ekrana dönüş
+  if (gorunum === 'kartlar' && secilenDeste !== 'hepsi') h = `<button class="geri" data-act="git" data-g="${secilenDeste}">← ${esc(kisaAd(secilenDeste))}</button>` + h;
+  else if (gorunum !== 'yol') h = '<button class="geri" data-act="git" data-g="yol">← Yolum</button>' + h; // sol panel yok (Yusuf 2026-12-16): ana ekrana dönüş
   document.getElementById('icerik').innerHTML = h;
 }
 function git(g) {
@@ -503,6 +507,10 @@ document.addEventListener('click', e => {
   else if (act === 'tekrar') { const x = S.tekrar.find(t => t.g === b.dataset.id && t.gun === b.dataset.gun); if (x) { x.ok = true; aktifYap(); kaydet(); ciz(); bildir('Tekrar tamam 👍'); } }
   else if (act === 'test') testAc(b.dataset.k);
   else if (act === 'vtest') videoTestAc(b.dataset.id);
+  else if (act === 'sorutik') { const id = b.dataset.id;
+    if (S.video[id]) { if (S.video[id].t && !confirm('Soruların sonucu silinsin mi?')) return; delete S.video[id]; }
+    else S.video[id] = { d: 0, t: 0, gun: bugun(), elle: true };
+    kaydet(); ciz(); }
   else if (act === 'deneme') denemeAc(b.dataset.d);
   else if (act === 'sik') sikSec(b.dataset.h);
   else if (act === 'ileri') ileri();
