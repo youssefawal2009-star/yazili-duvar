@@ -254,7 +254,20 @@ main{padding:24px 32px 80px;min-width:0;max-width:1100px}
 
 .ders-bas>.sag-tuslar{flex:0 0 auto;min-width:0;display:flex;gap:8px;flex-wrap:wrap}
 .ders-bas .btn.ikinci{background:var(--kart);color:var(--yazi)}
-/* Genel bakış (günlük plan yok, 2026-12-16) */
+/* Yolum ana ekranı (2026-12-16) */
+.yolum-bas{background:var(--kart);border-radius:20px;padding:26px 28px 24px;box-shadow:var(--golge);margin-bottom:8px}
+.yolum-bas h1{font-size:30px;letter-spacing:-.02em;margin:0 0 14px}
+.geri-sayim{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:16px;margin-bottom:20px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--turuncu,#F97316) 16%,var(--kart)),color-mix(in srgb,var(--mavi,#3B82F6) 12%,var(--kart)))}
+.gs-sayi{font-size:56px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.gs-yazi{display:flex;flex-direction:column;gap:3px;font-size:18px}
+.gs-yazi small{font-size:14px;color:var(--soluk)}
+.genel-cubuk{width:100%}
+.gc-ust{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;color:var(--soluk)}
+.gc-ust b{color:var(--yazi)}
+.genel-cubuk .cubuk{width:100%;max-width:none;height:10px;margin-top:0}
+.test-son .sag-tuslar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+/* Genel bakış kutuları */
 .genel-baslik{margin:22px 0 10px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soluk)}
 .genel-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .genel-kutu{position:relative;display:flex;align-items:center;gap:12px;text-align:left;padding:14px 14px 18px;border-radius:14px;background:var(--kart);box-shadow:var(--golge),inset 3px 0 0 var(--renk)}

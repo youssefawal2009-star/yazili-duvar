@@ -10,6 +10,7 @@ const KGUN = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const HARF = 'ABCDE';
 const DENEME_EN_COK = 20;                   // ara denemede en fazla soru
+const VIDEO_SORU = 5;                       // her videodan sonra kaç soru (Yusuf 2026-12-16)
 
 const VARSAYILAN = {
   sinav: { mat: '2027-01-04', fiz: '2027-01-04', kim: '2027-01-04', bio: '2027-01-04', edebiyat: '2027-01-04', din: '2027-01-04', inkilap: '2027-01-04' },
@@ -59,6 +60,7 @@ function durumYukle() {
   s.test = s.test || {};         // konuId → {d, t, gun}
   s.soru = s.soru || {};         // soruId → true/false (son cevap doğru mu)
   s.deneme = s.deneme || {};     // ders → [{gun, konular, d, t}]
+  s.video = s.video || {};       // videoId → {d, t, gun}  (video sonrası 5 soru)
   return s;
 }
 const kaydet = () => localStorage.setItem(ANAHTAR, JSON.stringify(S));
@@ -171,22 +173,22 @@ function yanCiz() {
       <span class="emo">${dersEmoji(id)}</span><span class="ad">${esc(kisaAd(id))}<small>${alt}</small></span>${ek || ''}</button>`;
   document.getElementById('yan').innerHTML = `
     <button class="yan-oge yol ${gorunum === 'yol' ? 'secili' : ''}" data-act="git" data-g="yol">
-      <span class="emo">🗺️</span><span class="ad">Genel bakış<small>%${Math.round(100 * genelIlerleme())} tamam</small></span></button>
+      <span class="emo">🗺️</span><span class="ad">Yolum<small>%${Math.round(100 * genelIlerleme())} tamam</small></span></button>
     <div class="yan-baslik">Evde · video + soru</div>
     ${SAYISAL().map(id => {
       const k = kalanVideo(id); const p = dersIlerleme(id); const dn = denemeDurumu(id);
-      return oge(id, k ? `${k} video kaldı` : 'Videolar bitti ✓', (dn && dn.hazir ? '<i class="rozet">Deneme</i>' : '') + `<span class="mini"><i style="width:${100 * p.oran}%"></i></span>`);
+      return oge(id, k ? `${k} video kaldı` : 'Videolar bitti ✓', (dn && dn.hazir ? '<i class="rozet">Deneme</i>' : ''));
     }).join('')}
     <div class="yan-baslik">Okulda · özet + kart</div>
     ${SOZEL.map(id => { const ks = D.sozel[id].kartlar; return oge(id, `Özet + ${ks.length} kart`); }).join('')}`;
 }
 
 /* ---------- görev satırı ---------- */
-function testCipi(id) {
+function testCipi(id) { // her videonun kendi 5 sorusu
   const k = D.konu[D.gk[id]];
-  if (!k || !k.sorular.length || konuSonu(k) !== id) return '';
-  const r = S.test[k.id];
-  return `<button class="cip-test ${r ? 'yapildi' : ''}" data-act="test" data-k="${k.id}">${r ? `📝 ${r.d}/${r.t}` : '📝 Test'}</button>`;
+  if (!k || !k.sorular.length || D.gh[id].prova) return '';
+  const r = S.video[id];
+  return `<button class="cip-test ${r ? 'yapildi' : ''}" data-act="vtest" data-id="${id}">${r ? `📝 ${r.d}/${r.t}` : `📝 ${VIDEO_SORU} soru`}</button>`;
 }
 function gorevSatiri(id, tarihGoster) {
   const g = D.gh[id]; const b = !!S.bitti[id];
@@ -211,16 +213,19 @@ function denemeSeridi() {
       <button class="btn" data-act="deneme" data-d="${id}">Başla</button></div>`;
   }).join('');
 }
-function yolCiz() { // Genel bakış: günlük plan yok; her şey önünde, istediğini seçersin
+function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
-  for (const t of Object.values(S.ayar.sinav)) { const f = gunFarki(g, t); if (f >= 0 && (en === null || f < en)) en = f; }
+  for (const x of Object.values(S.ayar.sinav)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
   const kartSay = id => { const ks = D.sozel[id].kartlar; return { gor: ks.filter(c => S.kart[c.id]).length, top: ks.length }; };
   const kutu = (id, alt, oran) => `<button class="genel-kutu" data-act="git" data-g="${id}" style="--renk:${renk(id)}">
       <span class="emo">${dersEmoji(id)}</span><span class="ad">${esc(kisaAd(id))}<small>${alt}</small></span>
       <span class="mini"><i style="width:${100 * oran}%"></i></span></button>`;
-  return `<section class="ders-bas"><div><p class="soluk">${en !== null ? (en === 0 ? 'Bugün sınav' : `Sınava ${en} gün`) + ' · ' : ''}ilk sınav ${uzunTarih(Object.values(S.ayar.sinav).sort()[0])}</p>
-      <h1>🗺️ Genel bakış</h1><p>Günlük plan yok. İstediğin dersi seç, istediğin kadar çalış; bitirdiğini işaretle.</p>
-      <div class="cubuk"><i style="width:${100 * genelIlerleme()}%"></i></div><p class="soluk kucuk">Sayısal videolar: %${Math.round(100 * genelIlerleme())} bitti</p></div></section>
+  const yuzde = Math.round(100 * genelIlerleme());
+  return `<section class="yolum-bas">
+      <h1>Yolum</h1>
+      ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}<small>İlk sınav ${uzunTarih(Object.values(S.ayar.sinav).sort()[0])}</small></span></div>` : ''}
+      <div class="genel-cubuk"><div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div><div class="cubuk"><i style="width:${yuzde}%"></i></div></div>
+    </section>
     ${denemeSeridi()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
     <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' video kaldı' : 'Videolar bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
@@ -238,18 +243,17 @@ function sayisalCiz(id) {
     if (k && k.sorular.length) {
       const r = S.test[k.id];
       sag = konuBitti(k) ? `<button class="btn ${r ? 'ikinci' : ''}" data-act="test" data-k="${k.id}">${r ? `Test ${r.d}/${r.t} · yeniden çöz` : `Teste başla · ${konuTesti(k).length} soru`}</button>`
-        : `<span class="soluk kucuk">📝 ${konuTesti(k).length} soruluk test, videolar bitince açılır</span>`;
-    } else if (k) sag = '<span class="soluk kucuk">MEB testi yakında</span>';
+        : '';
+    }
     return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><h3>${esc(baslik)}</h3>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
-      <div><p class="soluk">${esc(d.hoca)} · sınav ${uzunTarih(S.ayar.sinav[id])}</p><h1>${d.emoji} ${esc(d.ad)}</h1>
+      <div><h1>${d.emoji} ${esc(d.ad)}</h1>
       <p><b>${kalanVideo(id)}</b> video kaldı · ${p.biten}/${p.toplam} bitti</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
       ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</section>
-    <p class="ipucu">💡 ${esc(d.ipucu)}</p>
-    ${dn && !dn.hazir ? `<p class="soluk kucuk">🧪 Ara deneme: ${dn.esik - dn.yeni.length} konu daha bitirince kendiliğinden hazır olur.${denemeler ? ' ' + denemeler : ''}</p>` : denemeler ? `<p>${denemeler}</p>` : ''}
+    ${denemeler ? `<p>${denemeler}</p>` : ''}
     ${konular.map(k => blok(k.ad, k.gorevler.filter(x => !D.gh[x].ek), k) + (k.gorevler.some(x => D.gh[x].ek) ? blok('Vakit kalırsa: ' + k.ad, k.gorevler.filter(x => D.gh[x].ek), null) : '')).join('')}
     ${konusuz.length ? blok('Yazılı provası', konusuz.map(g => g.id), null) : ''}`;
 }
@@ -344,7 +348,7 @@ function kartlarCiz() {
   } else if (oturum) {
     govde = `<div class="tebrik"><div style="font-size:48px">🎉</div><h2>Oturum bitti</h2>
       <p class="soluk">✓ ${oturum.dogru} bildin · ✕ ${oturum.yanlis} bilemedin. Bilemediklerin yarın yine gelecek.</p>
-      <button class="btn ikinci" data-act="git" data-g="yol">Genel bakışa dön</button></div>`;
+      <button class="btn ikinci" data-act="git" data-g="yol">Yolum’a dön</button></div>`;
   } else {
     const kd = kartDurumu(secim);
     govde = `<div class="kart-giris"><div><h2>Deste</h2><p class="soluk"><b style="color:var(--turuncu)">${kd.vadeli}</b> tekrar · <b style="color:var(--mavi)">${kd.yeni}</b> görmediğin · destede ${kd.toplam} kart</p>
@@ -372,6 +376,25 @@ function denemeDurumu(dersId) {
   return { hazir: yeni.length >= esik, biten, yeni, esik };
 }
 const karistir = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Video sonrası mini test: konunun MEB havuzundan 5 soru. Her MEB testi (1.TEST-A, 1.TEST-B…) konuyu baştan
+// sona tarar; soru, kendi testindeki yeri videonun konudaki yerine en yakın olanlardan seçilir.
+// Önce hiç çözülmemiş, sonra yanlış yapılmış sorular; konu testinin soruları mümkünse ayrılmaz (taze kalsın).
+function videoSorulari(id) {
+  const k = D.konu[D.gk[id]]; const ana = konuAna(k);
+  const sira = Math.max(0, ana.indexOf(id)); const n = Math.max(1, ana.length);
+  const hedef = D.gh[id].ek ? 0.5 : (sira + 0.5) / n;
+  const testAdi = q => (q.k || '').split(',')[0];
+  const grup = {}; k.sorular.forEach(q => (grup[testAdi(q)] = grup[testAdi(q)] || []).push(q));
+  const yer = q => { const g = grup[testAdi(q)]; return (g.indexOf(q) + 0.5) / g.length; };
+  const testte = new Set(konuTesti(k).map(q => q.id));
+  const puan = q => (S.soru[q.id] === undefined ? 0 : S.soru[q.id] === false ? 10 : 20) + (testte.has(q.id) ? 3 : 0) + Math.abs(yer(q) - hedef) + Math.random() * 0.05;
+  return k.sorular.map((q, i) => ({ q, i, p: puan(q) })).sort((a, b) => a.p - b.p).slice(0, VIDEO_SORU).sort((a, b) => a.i - b.i).map(x => x.q);
+}
+function videoTestAc(id) {
+  const k = D.konu[D.gk[id]]; if (!k || !k.sorular.length) return;
+  test = { tur: 'video', ders: k.ders, konu: k.id, video: id, baslik: `${D.gh[id].b} · ${VIDEO_SORU} soru`, sorular: videoSorulari(id), i: 0, secim: null, dogru: 0, yanlis: [] };
+  testCiz();
+}
 function testAc(konuId) {
   const k = D.konu[konuId]; if (!k || !k.sorular.length) return;
   test = { tur: 'konu', ders: k.ders, konu: k.id, baslik: k.ad, sorular: konuTesti(k).slice(), i: 0, secim: null, dogru: 0, yanlis: [] };
@@ -398,7 +421,7 @@ function testCiz() {
       <div class="test-son"><div class="buyuk-sayi">${test.dogru}<span>/${n}</span></div>
         <p>${oran >= 80 ? '🎉 Harika! Bu konu sende.' : oran >= 50 ? '👍 İyi gidiyor. Yanlışlarının videosunu bir daha izle.' : '💪 Bu konuya bir tur daha lazım. Videoyu 1x hızda tekrar izle.'}</p>
         ${test.yanlis.length ? `<p class="soluk">Yanlış: ${test.yanlis.map(i => `${i + 1}. soru`).join(', ')}</p>` : ''}
-        <button class="btn" data-act="testkapat">Yola dön</button></div></div>`;
+        <div class="sag-tuslar">${test.tur === 'video' && konuBitti(D.konu[test.konu]) && !S.test[test.konu] ? `<button class="btn ikinci" data-act="testkapat">Kapat</button><button class="btn" data-act="test" data-k="${test.konu}">Konu testine geç · ${konuTesti(D.konu[test.konu]).length} soru</button>` : '<button class="btn" data-act="testkapat">Kapat</button>'}</div></div></div>`;
     return;
   }
   const q = test.sorular[test.i]; const sik = HARF.slice(0, q.s || 5).split('');
@@ -430,6 +453,7 @@ function ileri() {
   if (test.i >= test.sorular.length) {
     const g = bugun();
     if (test.tur === 'konu') S.test[test.konu] = { d: test.dogru, t: test.sorular.length, gun: g };
+    else if (test.tur === 'video') S.video[test.video] = { d: test.dogru, t: test.sorular.length, gun: g };
     else (S.deneme[test.ders] = S.deneme[test.ders] || []).push({ gun: g, konular: test.konular, d: test.dogru, t: test.sorular.length });
     kaydet(); ciz();
   }
@@ -449,8 +473,7 @@ function gorevDegistir(id) {
   S.bitti[id] = t; aktifYap();
   kaydet(); ciz();
   const k = D.konu[D.gk[id]];
-  if (k && k.sorular.length && !g.ek && konuBitti(k) && !S.test[k.id]) { bildir(`✅ ${k.ad} bitti. Şimdi MEB testi!`); setTimeout(() => testAc(k.id), 500); }
-  else if (k && konuBitti(k) && !k.sorular.length && !g.ek) bildir(`✅ ${k.ad} konusu bitti!`);
+  if (k && k.sorular.length && !g.prova) { bildir(`✅ Aferin! Şimdi ${VIDEO_SORU} soru.`); setTimeout(() => videoTestAc(id), 500); }
   else bildir('Aferin! ✅');
   const dn = denemeDurumu(g.ders); if (dn && dn.hazir && !g.ek) setTimeout(() => bildir(`🧪 ${dersAdi(g.ders)} ara denemesi hazır!`), 2600);
 }
@@ -497,6 +520,7 @@ document.addEventListener('click', e => {
   else if (act === 'git') git(b.dataset.g);
   else if (act === 'tekrar') { const x = S.tekrar.find(t => t.g === b.dataset.id && t.gun === b.dataset.gun); if (x) { x.ok = true; aktifYap(); kaydet(); ciz(); bildir('Tekrar tamam 👍'); } }
   else if (act === 'test') testAc(b.dataset.k);
+  else if (act === 'vtest') videoTestAc(b.dataset.id);
   else if (act === 'deneme') denemeAc(b.dataset.d);
   else if (act === 'sik') sikSec(b.dataset.h);
   else if (act === 'ileri') ileri();
