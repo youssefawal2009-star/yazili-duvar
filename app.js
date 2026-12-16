@@ -158,14 +158,8 @@ function genelIlerleme() {
 }
 
 /* =================== GÖRÜNÜM =================== */
-function ustCiz() {
-  const g = bugun(); let en = null;
-  for (const [d, t] of Object.entries(S.ayar.sinav)) { const f = gunFarki(g, t); if (f >= 0 && (!en || f < en)) en = f; }
-  const kd = kartDurumu('hepsi');
-  document.getElementById('ustBilgi').innerHTML = `
-    ${en !== null ? `<span class="cip">${en === 0 ? '📝 Bugün sınav' : `⏳ Sınava <b>${en}</b> gün`}</span>` : ''}
-    <button class="ust-btn ${gorunum === 'kartlar' ? 'secili' : ''}" data-act="git" data-g="kartlar">🃏 Kartlar${kd.vadeli ? `<i>${kd.vadeli}</i>` : ''}</button>
-    <button class="ust-btn kare ${gorunum === 'ayarlar' ? 'secili' : ''}" data-act="git" data-g="ayarlar" aria-label="Ayarlar">⚙︎</button>`;
+function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Ayarlar kalksın)
+  document.getElementById('ustBilgi').innerHTML = '';
 }
 
 
@@ -209,14 +203,15 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const yuzde = Math.round(100 * genelIlerleme());
   return `<section class="yolum-bas">
       <h1>Yolum</h1>
-      ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}<small>İlk sınav ${uzunTarih(Object.values(S.ayar.sinav).sort()[0])}</small></span></div>` : ''}
+      ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
       <div class="genel-cubuk"><div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div><div class="cubuk"><i style="width:${yuzde}%"></i></div></div>
     </section>
     ${denemeSeridi()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
     <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' video kaldı' : 'Videolar bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
-    <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>`;
+    <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
+    <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
 }
 
 /* ---------- Sayısal ders sayfası ---------- */
