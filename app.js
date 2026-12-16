@@ -138,9 +138,12 @@ const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: '�
 const dersEmoji = id => (D.ders[id] || D.sozel[id] || {}).emoji || '';
 const renk = id => `var(--r-${id})`;
 const anaGorevler = id => D.ders[id].gorevler.filter(g => !g.ek);
-const kalanVideo = id => anaGorevler(id).filter(g => !S.bitti[g.id]).length;
+function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova); }
+// Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
+const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
+const kalanVideo = id => anaGorevler(id).filter(g => !tamam(g.id)).length;
 const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek);
-const konuBitti = k => konuAna(k).every(id => S.bitti[id]);
+const konuBitti = k => konuAna(k).every(id => tamam(id));
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
 const konuTesti = k => { const a = k.sorular.filter(q => !q.d); return a.length ? a : k.sorular; }; // konu testi: ilk testler; d=1 olanlar sadece ara denemede
 const sonGun = ids => ids.map(id => S.ayar.sinav[id]).sort().pop();
@@ -148,12 +151,12 @@ const TIK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
 function dersIlerleme(id) {
-  const ana = anaGorevler(id); const biten = ana.filter(x => S.bitti[x.id]).length;
+  const ana = anaGorevler(id); const biten = ana.filter(x => tamam(x.id)).length;
   return { biten, toplam: ana.length, oran: biten / ana.length };
 }
 function genelIlerleme() {
   let b = 0, t = 0;
-  SAYISAL().forEach(id => anaGorevler(id).forEach(g => { t += g.d; if (S.bitti[g.id]) b += g.d; }));
+  SAYISAL().forEach(id => anaGorevler(id).forEach(g => { t += g.d; if (tamam(g.id)) b += g.d; }));
   return t ? b / t : 0;
 }
 
@@ -164,27 +167,16 @@ function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Aya
 
 
 /* ---------- görev satırı ---------- */
-const soruluVideo = id => { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova); };
-function testCipi(id) { // her videonun kendi 5 sorusu: "Sorular" tiki + soruları açan tuş
-  if (!soruluVideo(id)) return '';
-  const r = S.video[id];
-  return `<button class="tikcip ${r ? 'tamam' : ''}" data-act="sorutik" data-id="${id}" title="${r ? 'Geri almak için tıkla' : 'Çözdüysen işaretle'}"><span class="tik">${TIK}</span>Sorular${r && r.t ? ` ${r.d}/${r.t}` : ''}</button>
-    <button class="soru-btn" data-act="vtest" data-id="${id}">📝 ${VIDEO_SORU} soru</button>`;
-}
-function gorevSatiri(id, tarihGoster) {
-  const g = D.gh[id]; const b = !!S.bitti[id];
-  let gunYazi = '';
-  if (tarihGoster) {
-    if (b) gunYazi = ` · ✓ ${kisaTarih(S.bitti[id])}`;
-  }
-  const iki = soruluVideo(id); const hepsi = b && (!iki || S.video[id]);
-  return `<div class="gorev ${hepsi ? 'bitti' : ''} ${iki ? 'iki' : ''}" style="--renk:${renk(g.ders)}">
-    ${iki ? '' : `<button class="tik-btn ${b ? 'tamam' : ''}" data-act="gorev" data-id="${id}" aria-label="Bitti"><span class="tik">${TIK}</span></button>`}
+function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Sorular] — tikler aynı, tuşlar aynı (Yusuf 2026-12-16)
+  const g = D.gh[id]; const b = !!S.bitti[id]; const sor = soruluVideo(id); const r = S.video[id];
+  const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
+  return `<div class="gorev ${tamam(id) ? 'bitti' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${dersEmoji(g.ders)} ${esc(dersAdi(g.ders))} · ${g.d} dk${g.prova ? ' · <span class="etiket">Prova</span>' : ''}${g.ek ? ' · <span class="etiket">Vakit kalırsa</span>' : ''}${gunYazi}</div></div>
-    ${iki ? `<button class="tikcip ${b ? 'tamam' : ''}" data-act="gorev" data-id="${id}" title="${b ? 'Geri almak için tıkla' : 'İzlediysen işaretle'}"><span class="tik">${TIK}</span>Video</button>` : ''}
-    ${testCipi(id)}
-    <a class="oynat" href="${yt(g)}" target="_blank" rel="noopener" aria-label="Videoyu aç">${OYNAT}</a></div>`;
+      <div class="ga">${g.d} dk${g.prova ? ' · <span class="etiket">Prova</span>' : ''}${g.ek ? ' · <span class="etiket">Vakit kalırsa</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
+    <div class="sat-tus">
+      ${tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
+      <a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
+    </div></div>`;
 }
 
 /* ---------- Bütün yol ---------- */
@@ -340,7 +332,7 @@ function kartlarCiz() {
         <div class="sag-btn"><button class="btn" data-act="kartbasla" data-d="${secim}">Başla</button><button class="btn ikinci" data-act="hepsi" data-d="${secim}">Bütün deste bir tur</button></div></div>
       <div class="depolar">${SOZEL.filter(id => secim === 'hepsi' || id === secim).map(id => `<div class="depo-sat" style="--renk:${renk(id)}"><div class="depo-ad">${dersEmoji(id)} ${esc(kisaAd(id))}<span class="soluk"> · sınav ${kisaTarih(S.ayar.sinav[id])} · ${D.sozel[id].kartlar.length} kart</span></div>${depoCubugu(id)}</div>`).join('')}</div>`;
   }
-  return `<section class="ders-bas"><div><h1>🃏 ${secim !== 'hepsi' ? esc(kisaAd(secim)) + ' kartları' : 'Kartlar'}</h1><p class="soluk">Önce cevabı içinden söyle, sonra çevir. Kendine karşı dürüst ol.</p></div></section>` + sec + govde;
+  return `<section class="ders-bas"><div><h1>🃏 ${secim !== 'hepsi' ? esc(kisaAd(secim)) + ' kartları' : 'Kartlar'}</h1></div></section>` + sec + govde;
 }
 function cevir() {
   if (!oturum || oturum.goster) return;
