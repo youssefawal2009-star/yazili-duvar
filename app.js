@@ -63,7 +63,7 @@ function durumYukle() {
   s.video = s.video || {};       // videoId → {d, t, gun}  (video sonrası 5 soru)
   return s;
 }
-const kaydet = () => localStorage.setItem(ANAHTAR, JSON.stringify(S));
+const kaydet = () => { localStorage.setItem(ANAHTAR, JSON.stringify(S)); yedekTetikle(); };
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function bildir(m) {
   const b = document.getElementById('bildirim'); b.textContent = m; b.classList.add('goster');
@@ -206,11 +206,12 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
       ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
       <div class="genel-cubuk"><div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div><div class="cubuk"><i style="width:${yuzde}%"></i></div></div>
     </section>
-    ${denemeSeridi()}
+    ${yedekSeridi()}${denemeSeridi()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
     <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' görev kaldı' : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
     <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
+    ${bosMu() ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
     <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
 }
 
@@ -461,19 +462,12 @@ function gorevDegistir(id) {
 }
 
 /* ---------- Ayarlar ---------- */
-function ayarlarCiz() {
+function ayarlarCiz() { // sadece sınav tarihleri (Yusuf 2026-12-17)
   const a = S.ayar; const tum = [...SAYISAL(), ...SOZEL];
   return `<section class="ders-bas"><div><h1>⚙︎ Ayarlar</h1><p class="soluk">Sınav tarihlerini buradan değiştirebilirsin.</p></div></section>
   <div class="ayar">
     <h3>Sınav tarihleri</h3>
-    <div class="grup">${tum.map(id => `<label class="sat"><span>${dersEmoji(id)} ${esc(kisaAd(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${a.sinav[id]}"></label>`).join('')}</div>
-    <h3>Yedek ve güvenlik</h3>
-    <div class="grup">
-      <div class="sat"><span>İlerlemeyi indir</span><button class="btn ikinci" data-act="yedekal">Yedek indir</button></div>
-      <div class="sat"><span>Yedekten geri yükle</span><label class="btn ikinci">Dosya seç<input type="file" accept=".json" data-act="yedekyukle" hidden></label></div>
-      <div class="sat"><span>Bu cihazda kilitle</span><button class="btn ikinci" data-act="kilitle">Kilitle</button></div>
-      <div class="sat"><span style="color:var(--kirmizi)">Bütün ilerlemeyi sil</span><button class="btn ikinci" style="color:var(--kirmizi)" data-act="sifirla">Sıfırla</button></div></div>
-    <p class="soluk kucuk">İlerlemen sadece bu tarayıcıda saklanır; kimse göremez. Arada bir yedek al.</p></div>`;
+    <div class="grup">${tum.map(id => `<label class="sat"><span>${dersEmoji(id)} ${esc(kisaAd(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${a.sinav[id]}"></label>`).join('')}</div></div>`;
 }
 
 /* ---------- ana çizim ---------- */
@@ -519,17 +513,16 @@ document.addEventListener('click', e => {
   else if (act === 'deste') { secilenDeste = b.dataset.d; oturum = null; ciz(); }
   else if (act === 'goster') cevir();
   else if (act === 'cevap') kartCevap(b.dataset.v === '1');
-  else if (act === 'yedekal') yedekAl();
-  else if (act === 'kilitle') kilitle();
-  else if (act === 'sifirla') { if (confirm('Bütün ilerleme silinecek. Emin misin?')) { localStorage.removeItem(ANAHTAR); S = durumYukle(); ciz(); } }
+  else if (act === 'yedekklasor') yedekKlasorSec();
+  else if (act === 'yedekizin') yedekIzinVer();
 });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.sinav) { if (t.value) { S.ayar.sinav[t.dataset.sinav] = t.value; kaydet(); ciz(); bildir('Sınav tarihi kaydedildi'); } }
-  else if (t.dataset.ayar) { S.ayar[t.dataset.ayar] = Number(t.value); kaydet(); ciz(); bildir('Kaydedildi'); }
   else if (t.dataset.act === 'yedekyukle' && t.files[0]) {
     const r = new FileReader();
-    r.onload = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(JSON.parse(r.result))); S = durumYukle(); ciz(); bildir('Yedek yüklendi'); } catch (x) { bildir('Dosya okunamadı'); } };
+    r.onload = () => { try { const v = JSON.parse(r.result); if (!v || typeof v !== 'object' || !v.ayar) throw 0;
+      localStorage.setItem(ANAHTAR, JSON.stringify(v)); S = durumYukle(); kaydet(); ciz(); bildir('Yedek yüklendi ✓'); } catch (x) { bildir('Bu dosya Yolum yedeği değil'); } };
     r.readAsText(t.files[0]);
   }
 });
@@ -549,10 +542,71 @@ document.addEventListener('keydown', e => {
   else if (oturum.goster && (e.key === '1' || e.key === 'ArrowLeft')) kartCevap(false);
   else if (oturum.goster && (e.key === '2' || e.key === 'ArrowRight')) kartCevap(true);
 });
-function yedekAl() {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
-  a.download = `yazili-duvari-yedek-${bugun()}.json`; a.click();
+/* ---------- kendiliğinden yedek (Yusuf 2026-12-17) ----------
+   Mac'te bir kez klasör seçilir; sonra her değişiklikte ilerleme oraya yazılır:
+   yolum-yedek.json (hep en son hâl) + yolum-yedek-GÜN.json (her günün son hâli, 14 gün saklanır). */
+const YEDEK_DESTEK = typeof window.showDirectoryPicker === 'function';
+const YEDEK_SAKLA = 14;
+let yedekKlasor = null;     // klasör tutamacı (IndexedDB'de saklanır)
+let yedekDurum = 'yok';     // 'yok' (seçilmedi) | 'izin' (izin yenilenmeli) | 'tamam'
+let yedekZaman = null;
+function idb(islem, deger) {
+  return new Promise((ok, hata) => {
+    const r = indexedDB.open('yolum', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('ayar');
+    r.onerror = () => hata(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('ayar', islem === 'al' ? 'readonly' : 'readwrite'); const st = tx.objectStore('ayar');
+      const q = islem === 'al' ? st.get('yedekKlasor') : st.put(deger, 'yedekKlasor');
+      q.onsuccess = () => ok(q.result); q.onerror = () => hata(q.error);
+    };
+  });
+}
+const bosMu = () => !Object.keys(S.bitti).length && !Object.keys(S.video).length && !Object.keys(S.kart).length && !Object.keys(S.test).length;
+async function yedekBaslat() {
+  if (!YEDEK_DESTEK) return;
+  try { yedekKlasor = await idb('al'); } catch (e) { yedekKlasor = null; }
+  if (!yedekKlasor) { yedekDurum = 'yok'; return; }
+  yedekDurum = (await yedekKlasor.queryPermission({ mode: 'readwrite' })) === 'granted' ? 'tamam' : 'izin';
+  if (yedekDurum === 'tamam') yedekYaz();
+}
+async function yedekKlasorSec() {
+  try {
+    const h = await window.showDirectoryPicker({ id: 'yolum-yedek', mode: 'readwrite', startIn: 'documents' });
+    yedekKlasor = h; await idb('koy', h); yedekDurum = 'tamam';
+    await yedekYaz(); ciz(); bildir('Yedek klasörü bağlandı ✓');
+  } catch (e) { if (e.name !== 'AbortError') bildir('Klasör seçilemedi'); }
+}
+async function yedekIzinVer() {
+  if (!yedekKlasor) return yedekKlasorSec();
+  if ((await yedekKlasor.requestPermission({ mode: 'readwrite' })) === 'granted') { yedekDurum = 'tamam'; await yedekYaz(); ciz(); bildir('Yedek açık ✓'); }
+}
+function yedekTetikle() { if (yedekDurum !== 'tamam') return; clearTimeout(yedekZaman); yedekZaman = setTimeout(() => yedekYaz(), 1500); }
+async function dosyaYaz(ad, metin) {
+  const f = await yedekKlasor.getFileHandle(ad, { create: true }); const w = await f.createWritable();
+  await w.write(metin); await w.close();
+}
+async function yedekYaz() {
+  if (yedekDurum !== 'tamam' || !yedekKlasor || !S) return;
+  if (bosMu()) return;                      // boş ilerleme dolu yedeğin üstüne yazılmasın
+  try {
+    const metin = JSON.stringify(S);
+    await dosyaYaz('yolum-yedek.json', metin);
+    await dosyaYaz(`yolum-yedek-${bugun()}.json`, metin);
+    const sinir = gunEkle(bugun(), -YEDEK_SAKLA);
+    for await (const ad of yedekKlasor.keys()) {
+      const m = /^yolum-yedek-(\d{4}-\d{2}-\d{2})\.json$/.exec(ad);
+      if (m && m[1] < sinir) await yedekKlasor.removeEntry(ad).catch(() => {});
+    }
+  } catch (e) {
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { yedekDurum = 'izin'; if (gorunum === 'yol') ciz(); }
+  }
+}
+function yedekSeridi() {
+  if (!YEDEK_DESTEK || yedekDurum === 'tamam') return '';
+  return yedekDurum === 'yok'
+    ? `<div class="duyuru" style="--renk:var(--mavi,#2f6fde)"><span>💾 <b>Yedek</b> · Mac'te bir klasör seç, ilerlemen oraya kendiliğinden kaydedilsin</span><button class="btn" data-act="yedekklasor">Klasör seç</button></div>`
+    : `<div class="duyuru" style="--renk:var(--mavi,#2f6fde)"><span>💾 <b>Yedek</b> · kaydetmeye devam etmesi için izin ver</span><button class="btn" data-act="yedekizin">İzin ver</button></div>`;
 }
 
 let sonGunKayit = null;
@@ -560,6 +614,7 @@ setInterval(() => { if (!D || test) return; if (bugun() !== sonGunKayit) { sonGu
 
 function ac(veri) {
   D = veri; sonGunKayit = bugun();
+  yedekBaslat().then(() => { if (gorunum === 'yol') ciz(); });
   document.getElementById('kilit').classList.add('gizli');
   document.getElementById('uygulama').classList.remove('gizli');
   ciz();
