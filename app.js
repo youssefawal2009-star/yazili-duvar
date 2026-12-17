@@ -234,7 +234,7 @@ function sayisalCiz(id) {
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
       <p><b>${kalanVideo(id)}</b> görev kaldı · ${p.biten}/${p.toplam} bitti · %${Math.round(100 * p.oran)}</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
-      <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>`; })() : ''}
+      <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
       ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div></section>
     ${denemeler ? `<p>${denemeler}</p>` : ''}
     ${konular.map(k => blok(k.ad, k.gorevler, k)).join('')}
@@ -258,7 +258,7 @@ function sozelCiz(id) {
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><p class="soluk">${o.ozet.length} bölüm · ${o.kartlar.length} kart</p><h1>${o.emoji} ${esc(o.ad)}</h1></div>
       <div class="sag-tuslar"><button class="btn ikinci" data-act="pdf" data-d="${id}">📄 PDF indir</button>
-      <button class="btn" data-act="kartbasla" data-d="${id}">🃏 Kartlara başla${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button></div></section>
+      <button class="btn" data-act="kartbasla" data-d="${id}">🃏 Kartlara başla${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}</div></section>
     <article class="metin" style="--renk:${renk(id)}">
       ${o.ozet.map((b, i) => `<h2><span class="no">${pad(i + 1)}</span>${esc(b.h.replace(/^\d+[.)]\s*/, ''))}</h2><ul>${b.m.map(m => `<li>${maddeYaz(m)}</li>`).join('')}</ul>`).join('')}
     </article>`;
@@ -268,6 +268,12 @@ function sozelCiz(id) {
 function tumKartlar(ders) {
   const ids = ders && ders !== 'hepsi' ? [ders] : SOZEL;
   return ids.flatMap(id => D.deste[id].kartlar.map(c => Object.assign({ ders: id }, c)));
+}
+const gorduMu = id => D.deste[id].kartlar.some(c => S.kart[c.id]);
+function kartSifirla(id) { // Yusuf 2026-12-17: bir dersin bütün kart ilerlemesi baştan (kartlar sınır yok, tekrar en baştan)
+  if (!confirm(`${kisaAd(id)} kartlarının bütün ilerlemesi silinsin mi? Hepsi hiç görmediğin kart olarak baştan başlar.`)) return;
+  D.deste[id].kartlar.forEach(c => { delete S.kart[c.id]; });
+  oturum = null; kaydet(); ciz(); bildir('Kartlar sıfırlandı ↺');
 }
 function yeniKota(ders) { // günlük sınır yok: görmediğin kartların hepsi açık, istediğin yerde bırakırsın
   return D.deste[ders].kartlar.filter(c => !S.kart[c.id]).length;
@@ -507,6 +513,7 @@ document.addEventListener('click', e => {
   else if (act === 'sik') sikSec(b.dataset.h);
   else if (act === 'ileri') ileri();
   else if (act === 'testkapat') testKapat();
+  else if (act === 'kartsifirla') kartSifirla(b.dataset.d);
   else if (act === 'kartbasla') oturumBaslat(b.dataset.d || 'hepsi', false);
   else if (act === 'pdf') ozetPdf(b.dataset.d);
   else if (act === 'hepsi') oturumBaslat(b.dataset.d || 'hepsi', true);
