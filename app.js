@@ -464,7 +464,7 @@ function gorevDegistir(id) {
 /* ---------- Ayarlar ---------- */
 function ayarlarCiz() { // sadece sınav tarihleri (Yusuf 2026-12-17)
   const a = S.ayar; const tum = [...SAYISAL(), ...SOZEL];
-  return `<section class="ders-bas"><div><h1>⚙︎ Ayarlar</h1><p class="soluk">Sınav tarihlerini buradan değiştirebilirsin.</p></div></section>
+  return `<section class="ders-bas"><div><h1>⚙︎ Ayarlar</h1></div></section>
   <div class="ayar">
     <h3>Sınav tarihleri</h3>
     <div class="grup">${tum.map(id => `<label class="sat"><span>${dersEmoji(id)} ${esc(kisaAd(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${a.sinav[id]}"></label>`).join('')}</div></div>`;
