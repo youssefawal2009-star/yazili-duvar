@@ -90,7 +90,10 @@ async function coz(k, p) {
 }
 function veriHazirla(ham) {
   const gorev = ham.gorev; const sozel = {};
-  SOZEL.forEach(id => { const x = ham[id]; x.kartlar.forEach((c, i) => { const n = c.i ?? i; c.id = x.kartSurum ? `${x.id}-v${x.kartSurum}-${n}` : `${x.id}-${n}`; }); sozel[x.id] = x; });
+  const kimlik = x => x.kartlar.forEach((c, i) => { const n = c.i ?? i; c.id = x.kartSurum ? `${x.id}-v${x.kartSurum}-${n}` : `${x.id}-${n}`; });
+  const deste = {};
+  SOZEL.forEach(id => { const x = ham[id]; kimlik(x); sozel[x.id] = x; deste[x.id] = x; });
+  Object.values(ham.kartlar || {}).forEach(x => { kimlik(x); deste[x.id] = x; }); // fizik/biyoloji kartları (Yusuf 2026-12-16)
   const gh = {};
   gorev.dersler.forEach(d => d.gorevler.forEach(g => { g.ders = d.id; gh[g.id] = g; }));
   const konular = ((ham.sorular || {}).konular || []);
@@ -100,7 +103,7 @@ function veriHazirla(ham) {
     k.gorevler = k.gorevler.filter(id => gh[id]);
     konu[k.id] = k; k.gorevler.forEach(id => gk[id] = k.id);
   });
-  return { gorev, sozel, gh, ders: Object.fromEntries(gorev.dersler.map(d => [d.id, d])), konular, konu, gk };
+  return { gorev, sozel, deste, gh, ders: Object.fromEntries(gorev.dersler.map(d => [d.id, d])), konular, konu, gk };
 }
 async function kayitliAnahtarlaAc() {
   const k = localStorage.getItem(ANAHTAR_KAYIT) || sessionStorage.getItem(ANAHTAR_KAYIT);
@@ -137,26 +140,28 @@ const dersAdi = id => (D.ders[id] || D.sozel[id] || {}).ad || id;
 const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: 'İnkılap' })[id] || dersAdi(id);
 const dersEmoji = id => (D.ders[id] || D.sozel[id] || {}).emoji || '';
 const renk = id => `var(--r-${id})`;
-const anaGorevler = id => D.ders[id].gorevler.filter(g => !g.ek);
+const anaGorevler = id => D.ders[id].gorevler; // hepsi sayılır: soru çözümü videoları ve provalar dahil (Yusuf 2026-12-16)
 function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova); }
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
 const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
 const kalanVideo = id => anaGorevler(id).filter(g => !tamam(g.id)).length;
 const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek);
-const konuBitti = k => konuAna(k).every(id => tamam(id));
+const konuBitti = k => k.gorevler.every(id => tamam(id));
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
 const konuTesti = k => { const a = k.sorular.filter(q => !q.d); return a.length ? a : k.sorular; }; // konu testi: ilk testler; d=1 olanlar sadece ara denemede
 const sonGun = ids => ids.map(id => S.ayar.sinav[id]).sort().pop();
 const TIK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
+// adım: her tik ilerletir (Video + Sorular = 2 adım, prova = 1 adım); görev sayısı ancak hepsi bitince artar
+const adimOran = id => soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
 function dersIlerleme(id) {
   const ana = anaGorevler(id); const biten = ana.filter(x => tamam(x.id)).length;
-  return { biten, toplam: ana.length, oran: biten / ana.length };
+  return { biten, toplam: ana.length, oran: ana.reduce((s, x) => s + adimOran(x.id), 0) / ana.length };
 }
 function genelIlerleme() {
   let b = 0, t = 0;
-  SAYISAL().forEach(id => anaGorevler(id).forEach(g => { t += g.d; if (tamam(g.id)) b += g.d; }));
+  SAYISAL().forEach(id => anaGorevler(id).forEach(g => { t += g.d; b += g.d * adimOran(g.id); }));
   return t ? b / t : 0;
 }
 
@@ -172,7 +177,7 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
   return `<div class="gorev ${tamam(id) ? 'bitti' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${g.d} dk${g.prova ? ' · <span class="etiket">Prova</span>' : ''}${g.ek ? ' · <span class="etiket">Vakit kalırsa</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
+      <div class="ga">${g.d} dk${g.prova ? ' · <span class="etiket">Prova</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
     <div class="sat-tus">
       ${tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
       <a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
@@ -203,7 +208,7 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
     </section>
     ${denemeSeridi()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
-    <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' video kaldı' : 'Videolar bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
+    <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' görev kaldı' : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
     <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
     <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
@@ -226,11 +231,12 @@ function sayisalCiz(id) {
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
-      <p><b>${kalanVideo(id)}</b> video kaldı · ${p.biten}/${p.toplam} bitti</p>
+      <p><b>${kalanVideo(id)}</b> görev kaldı · ${p.biten}/${p.toplam} bitti · %${Math.round(100 * p.oran)}</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
-      ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</section>
+      <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>`; })() : ''}
+      ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div></section>
     ${denemeler ? `<p>${denemeler}</p>` : ''}
-    ${konular.map(k => blok(k.ad, k.gorevler.filter(x => !D.gh[x].ek), k) + (k.gorevler.some(x => D.gh[x].ek) ? blok('Vakit kalırsa: ' + k.ad, k.gorevler.filter(x => D.gh[x].ek), null) : '')).join('')}
+    ${konular.map(k => blok(k.ad, k.gorevler, k)).join('')}
     ${konusuz.length ? blok('Yazılı provası', konusuz.map(g => g.id), null) : ''}`;
 }
 
@@ -260,10 +266,10 @@ function sozelCiz(id) {
 /* ---------- Kartlar ---------- */
 function tumKartlar(ders) {
   const ids = ders && ders !== 'hepsi' ? [ders] : SOZEL;
-  return ids.flatMap(id => D.sozel[id].kartlar.map(c => Object.assign({ ders: id }, c)));
+  return ids.flatMap(id => D.deste[id].kartlar.map(c => Object.assign({ ders: id }, c)));
 }
 function yeniKota(ders) { // günlük sınır yok: görmediğin kartların hepsi açık, istediğin yerde bırakırsın
-  return D.sozel[ders].kartlar.filter(c => !S.kart[c.id]).length;
+  return D.deste[ders].kartlar.filter(c => !S.kart[c.id]).length;
 }
 function kartDurumu(ders) {
   const g = bugun(); const ks = tumKartlar(ders);
@@ -279,7 +285,7 @@ function oturumBaslat(ders, hepsi) {
   else {
     const vadeli = ks.filter(c => S.kart[c.id] && S.kart[c.id].g <= g);
     const ids = ders && ders !== 'hepsi' ? [ders] : SOZEL;
-    const gruplar = ids.map(id => D.sozel[id].kartlar.filter(c => !S.kart[c.id]).slice(0, yeniKota(id)).map(c => Object.assign({ ders: id }, c)));
+    const gruplar = ids.map(id => D.deste[id].kartlar.filter(c => !S.kart[c.id]).slice(0, yeniKota(id)).map(c => Object.assign({ ders: id }, c)));
     const yeniler = [];
     for (let i = 0; gruplar.some(x => i < x.length); i++) gruplar.forEach(x => { if (x[i]) yeniler.push(x[i]); });
     sira = vadeli.concat(yeniler);
@@ -302,7 +308,7 @@ function kartCevap(bildi) {
   oturum.i++; oturum.goster = false; ciz();
 }
 function depoCubugu(id) {
-  const ks = D.sozel[id].kartlar; const say = [0, 0, 0, 0, 0]; let yeni = 0;
+  const ks = D.deste[id].kartlar; const say = [0, 0, 0, 0, 0]; let yeni = 0;
   ks.forEach(c => { const x = S.kart[c.id]; if (!x) yeni++; else say[x.k]++; });
   const par = [['var(--kirmizi)', say[1], 'zor'], ['var(--turuncu)', say[2], 'orta'], ['var(--sari)', say[3], 'iyi'], ['var(--yesil)', say[4], 'ezber']];
   return `<div class="depo">${par.map(p => p[1] ? `<i style="width:${100 * p[1] / ks.length}%;background:${p[0]}"></i>` : '').join('')}</div>
@@ -330,7 +336,7 @@ function kartlarCiz() {
     govde = `<div class="kart-giris"><div><h2>Deste</h2><p class="soluk"><b style="color:var(--turuncu)">${kd.vadeli}</b> tekrar · <b style="color:var(--mavi)">${kd.yeni}</b> görmediğin · destede ${kd.toplam} kart</p>
         <p class="soluk kucuk">Sınır yok: istediğin kadar çalış, istediğin yerde bırak. Bildiğin kart 3–14 gün sonra, bilemediğin ertesi gün tekrar gelir.</p></div>
         <div class="sag-btn"><button class="btn" data-act="kartbasla" data-d="${secim}">Başla</button><button class="btn ikinci" data-act="hepsi" data-d="${secim}">Bütün deste bir tur</button></div></div>
-      <div class="depolar">${SOZEL.filter(id => secim === 'hepsi' || id === secim).map(id => `<div class="depo-sat" style="--renk:${renk(id)}"><div class="depo-ad">${dersEmoji(id)} ${esc(kisaAd(id))}<span class="soluk"> · sınav ${kisaTarih(S.ayar.sinav[id])} · ${D.sozel[id].kartlar.length} kart</span></div>${depoCubugu(id)}</div>`).join('')}</div>`;
+      <div class="depolar">${SOZEL.filter(id => secim === 'hepsi' || id === secim).map(id => `<div class="depo-sat" style="--renk:${renk(id)}"><div class="depo-ad">${dersEmoji(id)} ${esc(kisaAd(id))}<span class="soluk"> · sınav ${kisaTarih(S.ayar.sinav[id])} · ${D.deste[id].kartlar.length} kart</span></div>${depoCubugu(id)}</div>`).join('')}</div>`;
   }
   return `<section class="ders-bas"><div><h1>🃏 ${secim !== 'hepsi' ? esc(kisaAd(secim)) + ' kartları' : 'Kartlar'}</h1></div></section>` + sec + govde;
 }

@@ -8,6 +8,7 @@ const sifre = readFileSync(yol('./SIFRE.txt'), 'utf8').trim();
 const oku = f => JSON.parse(readFileSync(yol(`./kaynak/${f}.json`), 'utf8'));
 const veri = { gorev: oku('gorevler') };
 for (const d of ['edebiyat', 'din', 'inkilap']) veri[d] = oku(d);
+veri.kartlar = {}; for (const d of ['fiz', 'bio']) if (existsSync(yol(`./kaynak/kart-${d}.json`))) veri.kartlar[d] = oku(`kart-${d}`); // fizik/biyoloji kartları
 veri.sorular = existsSync(yol('./kaynak/sorular.json')) ? oku('sorular') : { konular: [] };
 const b64 = u => Buffer.from(u).toString('base64');
 const IT = 600000;
