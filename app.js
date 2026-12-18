@@ -193,10 +193,10 @@ function denemeSeridi() {
       <button class="btn" data-act="deneme" data-d="${id}">Başla</button></div>`;
   }).join('');
 }
-/* Ana ekran şiirleri (Yusuf 2026-12-18): iki beyit, Amiri yazı tipi */
+/* Ana ekran şiirleri (Yusuf 2026-12-18): düz Arapça, süslü yazı tipi ve hareke yok */
 const SIIRLER = [
-  [['شكوتُ إلى وكيعٍ سوءَ حفظي', 'فأرشدني إلى تركِ المعاصي'], ['وأخبرني بأنَّ العلمَ نورٌ', 'ونورُ اللهِ لا يُهدى لعاصي']],
-  [['أخي لن تنالَ العلمَ إلا بستةٍ', 'سأُنبيكَ عن تفصيلِها ببيان'], ['ذكاءٌ وحرصٌ واجتهادٌ وبُلغةٌ', 'وصحبةُ أستاذٍ وطولُ زمان']]
+  [['شكوت إلى وكيع سوء حفظي', 'فأرشدني إلى ترك المعاصي'], ['وأخبرني بأن العلم نور', 'ونور الله لا يهدى لعاصي']],
+  [['أخي لن تنال العلم إلا بستة', 'سأنبيك عن تفصيلها ببيان'], ['ذكاء وحرص واجتهاد وبلغة', 'وصحبة أستاذ وطول زمان']]
 ];
 function siirCiz() { // iki şiir yan yana: biri sağda biri solda, küçük kutular (Yusuf 2026-12-18)
   const beyit = b => `<div class="beyit"><span>${b[0]}</span><span>${b[1]}</span></div>`;
