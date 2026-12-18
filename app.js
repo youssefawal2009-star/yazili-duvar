@@ -198,10 +198,9 @@ const SIIRLER = [
   [['شكوتُ إلى وكيعٍ سوءَ حفظي', 'فأرشدني إلى تركِ المعاصي'], ['وأخبرني بأنَّ العلمَ نورٌ', 'ونورُ اللهِ لا يُهدى لعاصي']],
   [['أخي لن تنالَ العلمَ إلا بستةٍ', 'سأُنبيكَ عن تفصيلِها ببيان'], ['ذكاءٌ وحرصٌ واجتهادٌ وبُلغةٌ', 'وصحبةُ أستاذٍ وطولُ زمان']]
 ];
-function siirCiz() {
-  const beyit = b => `<div class="beyit"><span>${b[0]}</span><i>۞</i><span>${b[1]}</span></div>`;
-  return `<section class="siirler" dir="rtl" lang="ar">${SIIRLER.map(s => `<div class="siir">${s.map(beyit).join('')}</div>`).join('<div class="siir-ara">✦</div>')}
-    <div class="siir-imza">— الإمام الشافعي</div></section>`;
+function siirCiz() { // iki şiir yan yana: biri sağda biri solda, küçük kutular (Yusuf 2026-12-18)
+  const beyit = b => `<div class="beyit"><span>${b[0]}</span><span>${b[1]}</span></div>`;
+  return `<section class="siirler" dir="rtl" lang="ar">${SIIRLER.map(s => `<div class="siir">${s.map(beyit).join('')}<div class="siir-imza">— الإمام الشافعي</div></div>`).join('')}</section>`;
 }
 function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
