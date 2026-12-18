@@ -1,6 +1,6 @@
 // Çevrimdışı çalışsın diye dosyaları önbelleğe alır; internet varsa her zaman sunucudan yenisini çeker (tarayıcı önbelleğini atlar).
-const CACHE = 'yazili-duvar-v18';
-const DOSYALAR = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'veri.json'];
+const CACHE = 'yazili-duvar-v19';
+const DOSYALAR = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'veri.json', 'fonts/amiri.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOSYALAR))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

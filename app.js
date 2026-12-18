@@ -193,6 +193,16 @@ function denemeSeridi() {
       <button class="btn" data-act="deneme" data-d="${id}">Başla</button></div>`;
   }).join('');
 }
+/* Ana ekran şiirleri (Yusuf 2026-12-18): iki beyit, Amiri yazı tipi */
+const SIIRLER = [
+  [['شكوتُ إلى وكيعٍ سوءَ حفظي', 'فأرشدني إلى تركِ المعاصي'], ['وأخبرني بأنَّ العلمَ نورٌ', 'ونورُ اللهِ لا يُهدى لعاصي']],
+  [['أخي لن تنالَ العلمَ إلا بستةٍ', 'سأُنبيكَ عن تفصيلِها ببيان'], ['ذكاءٌ وحرصٌ واجتهادٌ وبُلغةٌ', 'وصحبةُ أستاذٍ وطولُ زمان']]
+];
+function siirCiz() {
+  const beyit = b => `<div class="beyit"><span>${b[0]}</span><i>۞</i><span>${b[1]}</span></div>`;
+  return `<section class="siirler" dir="rtl" lang="ar">${SIIRLER.map(s => `<div class="siir">${s.map(beyit).join('')}</div>`).join('<div class="siir-ara">✦</div>')}
+    <div class="siir-imza">— الإمام الشافعي</div></section>`;
+}
 function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
   for (const x of Object.values(S.ayar.sinav)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
@@ -207,6 +217,7 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
       <div class="genel-cubuk"><div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div><div class="cubuk"><i style="width:${yuzde}%"></i></div></div>
     </section>
     ${denemeSeridi()}
+    ${siirCiz()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
     <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' görev kaldı' : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
