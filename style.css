@@ -180,6 +180,16 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .metin{background:var(--kart);border-radius:16px;padding:28px 32px 40px;box-shadow:var(--golge);max-width:760px}
 .metin h2{font-size:19px;margin:28px 0 10px;display:flex;gap:10px;align-items:baseline}
 .metin h2 .no{font-size:13px;color:var(--renk);font-variant-numeric:tabular-nums}
+.metin h2 .h2-ad{flex:1}
+.ses-tus{flex:none;align-self:center;width:34px;height:34px;border-radius:10px;font-size:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--renk) 12%,transparent)}
+.ses-tus:hover,.ses-tus.caliyor{background:color-mix(in srgb,var(--renk) 24%,transparent)}
+#ses-cubuk{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;width:min(640px,calc(100% - 24px));
+  padding:8px 10px 8px 16px;border-radius:16px;background:var(--kart);box-shadow:0 8px 30px rgba(0,0,0,.18),inset 3px 0 0 var(--renk)}
+#ses-cubuk[hidden]{display:none}
+#ses-cubuk .sc-ad{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+#ses-cubuk audio{flex:1;min-width:0;height:36px}
+@media (max-width:560px){#ses-cubuk{flex-wrap:wrap}#ses-cubuk .sc-ad{max-width:none;flex:1}#ses-cubuk audio{order:3;flex-basis:100%}}
+@media print{#ses-cubuk,.ses-tus{display:none!important}}
 .metin ul{margin:0;padding-left:20px} .metin li{margin:6px 0;line-height:1.55}
 .metin li::marker{color:var(--renk)}
 .videolar{display:flex;flex-wrap:wrap;gap:8px}
@@ -326,3 +336,4 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
   #yazdir ul{margin:0;padding-left:16pt} #yazdir li{margin:2pt 0;break-inside:avoid}
   @page{size:A4;margin:14mm}
 }
+body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}

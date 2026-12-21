@@ -303,11 +303,54 @@ function sozelCiz(id) {
   const o = D.sozel[id]; const kd = kartDurumu(id);
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><p class="soluk">${o.ozet.length} bölüm · ${o.kartlar.length} kart</p><h1>${o.emoji} ${esc(o.ad)}</h1></div>
-      <div class="sag-tuslar"><button class="btn ikinci" data-act="pdf" data-d="${id}">📄 PDF indir</button>
+      <div class="sag-tuslar">${sesVar(id) ? `<button class="btn ikinci" data-act="dinle" data-d="${id}" data-b="-1">${SES.d === id && SES.hepsi ? '⏹ Durdur' : '🔊 Hepsini dinle'}</button>` : ''}<button class="btn ikinci" data-act="pdf" data-d="${id}">📄 PDF indir</button>
       <button class="btn" data-act="kartbasla" data-d="${id}">🃏 Kartlara başla${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}</div></section>
     <article class="metin" style="--renk:${renk(id)}">
-      ${o.ozet.map((b, i) => `<h2><span class="no">${pad(i + 1)}</span>${esc(b.h.replace(/^\d+[.)]\s*/, ''))}</h2><ul>${b.m.map(m => `<li>${maddeYaz(m)}</li>`).join('')}</ul>`).join('')}
+      ${o.ozet.map((b, i) => `<h2><span class="no">${pad(i + 1)}</span><span class="h2-ad">${esc(b.h.replace(/^\d+[.)]\s*/, ''))}</span>${(o.ses || [])[i] ? `<button class="ses-tus${SES.d === id && SES.b === i ? ' caliyor' : ''}" data-act="dinle" data-d="${id}" data-b="${i}" aria-label="Bu bölümü dinle">${SES.d === id && SES.b === i ? '⏸' : '🔊'}</button>` : ''}</h2><ul>${b.m.map(m => `<li>${maddeYaz(m)}</li>`).join('')}</ul>`).join('')}
     </article>`;
+}
+
+/* ---------- Özet sesi (Yusuf 2026-12-21): her bölümün yanında 🔊, üstte "Hepsini dinle" (bölümler sırayla) ---------- */
+const SES = { d: null, b: -1, hepsi: false, url: null };
+const sesVar = id => (D.sozel[id].ses || []).some(Boolean);
+function sesCubugu() {
+  let c = document.getElementById('ses-cubuk');
+  if (!c) { c = document.createElement('div'); c.id = 'ses-cubuk'; c.hidden = true;
+    c.innerHTML = '<span class="sc-ad"></span><audio controls preload="auto"></audio><button class="kapat" data-act="sesdur" aria-label="Kapat">✕</button>';
+    document.body.appendChild(c);
+    c.querySelector('audio').addEventListener('ended', () => {
+      const l = D.sozel[SES.d].ses; let n = SES.b + 1; while (SES.hepsi && n < l.length && !l[n]) n++;
+      if (SES.hepsi && n < l.length) sesCal(SES.d, n, true); else sesDur(); });
+  }
+  return c;
+}
+function sesDur() {
+  const c = document.getElementById('ses-cubuk'); if (c) { c.querySelector('audio').pause(); c.hidden = true; }
+  if (SES.url) URL.revokeObjectURL(SES.url);
+  Object.assign(SES, { d: null, b: -1, hepsi: false, url: null }); if (D.sozel[gorunum]) ciz();
+}
+async function sesCal(id, b, hepsi) {
+  const l = D.sozel[id].ses || []; if (b < 0) b = l.findIndex(Boolean);
+  const c = sesCubugu(); const a = c.querySelector('audio');
+  a.pause(); if (SES.url) URL.revokeObjectURL(SES.url);
+  Object.assign(SES, { d: id, b, hepsi, url: null });
+  c.hidden = false; c.style.setProperty('--renk', renk(id));
+  c.querySelector('.sc-ad').textContent = `${kisaAd(id)} · Bölüm ${b + 1}${hepsi ? ' / ' + l.length : ''} · yükleniyor…`;
+  if (D.sozel[gorunum]) ciz();
+  try {
+    const bayt = await soruBayt(l[b]);
+    const duz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(bayt, 0, 12) }, KEY, new Uint8Array(bayt, 12));
+    if (SES.d !== id || SES.b !== b) return; // bu arada başka tuşa basıldı
+    SES.url = URL.createObjectURL(new Blob([duz], { type: 'audio/mp4' }));
+    a.src = SES.url; c.querySelector('.sc-ad').textContent = `${kisaAd(id)} · Bölüm ${b + 1}${hepsi ? ' / ' + l.length : ''}`;
+    await a.play().catch(() => {});
+  } catch (e) { if (SES.d === id && SES.b === b) { sesDur(); bildir('Ses açılamadı, internete bağlanınca tekrar dene'); } }
+}
+function sesTus(id, b) {
+  const a = document.querySelector('#ses-cubuk audio');
+  if (b === -1) { if (SES.d === id && SES.hepsi) return sesDur(); return sesCal(id, -1, true); }
+  if (SES.d === id && SES.b === b && a) { if (a.paused) a.play(); else a.pause(); return; }
+  sesCal(id, b, false);
 }
 
 /* ---------- Kartlar ---------- */
@@ -571,6 +614,8 @@ document.addEventListener('click', e => {
   else if (act === 'kartsifirla') kartSifirla(b.dataset.d);
   else if (act === 'kartbasla') oturumBaslat(b.dataset.d || 'hepsi', false);
   else if (act === 'pdf') ozetPdf(b.dataset.d);
+  else if (act === 'dinle') sesTus(b.dataset.d, +b.dataset.b);
+  else if (act === 'sesdur') sesDur();
   else if (act === 'hepsi') oturumBaslat(b.dataset.d || 'hepsi', true);
   else if (act === 'deste') { secilenDeste = b.dataset.d; oturum = null; ciz(); }
   else if (act === 'goster') cevir();

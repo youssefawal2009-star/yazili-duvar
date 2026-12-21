@@ -34,9 +34,27 @@ for (const k of veri.sorular.konular) for (const q of k.sorular || []) {
   q.f = `s/${ad}`; q.tip = TUR[q.img.split('.').pop().toLowerCase()] || 'image/png';
   delete q.img; yazilan.add(ad); resim++;
 }
+// özet sesleri (Yusuf 2026-12-21): kaynak/ses/<ders>-NN.m4a → s/<ad>.bin, bölüm başına bir dosya
+let ses = 0;
+for (const d of ['edebiyat', 'din', 'inkilap']) {
+  veri[d].ses = veri[d].ozet.map((_, i) => {
+    const kf = `./kaynak/ses/${d}-${String(i + 1).padStart(2, '0')}.m4a`;
+    if (!existsSync(yol(kf))) return null;
+    const bayt = readFileSync(yol(kf));
+    const ad = createHash('sha256').update(b64(tuz) + kf + createHash('sha256').update(bayt).digest('hex')).digest('hex').slice(0, 20) + '.bin';
+    if (!existsSync(yol(`./s/${ad}`))) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      return [ad, iv, bayt];
+    }
+    return [ad];
+  });
+  for (let i = 0; i < veri[d].ses.length; i++) { const x = veri[d].ses[i]; if (!x) continue;
+    if (x.length > 1) { const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: x[1] }, anahtar, x[2])); writeFileSync(yol(`./s/${x[0]}`), Buffer.concat([Buffer.from(x[1]), Buffer.from(ct)])); }
+    yazilan.add(x[0]); veri[d].ses[i] = `s/${x[0]}`; ses++; }
+}
 for (const f of readdirSync(yol('./s/'))) if (f.endsWith('.bin') && !yazilan.has(f)) unlinkSync(yol(`./s/${f}`)); // artık kullanılmayanlar
 
 const iv = crypto.getRandomValues(new Uint8Array(12));
 const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, anahtar, new TextEncoder().encode(JSON.stringify(veri)));
 writeFileSync(yol('./veri.json'), JSON.stringify({ v: 1, it: IT, salt: b64(tuz), iv: b64(iv), ct: b64(new Uint8Array(ct)) }));
-console.log('veri.json hazır:', Math.round(ct.byteLength / 1024), 'KB şifreli ·', resim, 'soru resmi');
+console.log('veri.json hazır:', Math.round(ct.byteLength / 1024), 'KB şifreli ·', resim, 'soru resmi ·', ses, 'ses');
