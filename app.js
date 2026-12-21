@@ -155,7 +155,9 @@ async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte ol
   if (!('caches' in self) || !D) return;
   const ob = await caches.open(SORU_ONBELLEK).catch(() => null); if (!ob) return;
   const var_ = new Set((await ob.keys()).map(r => new URL(r.url).pathname.split('/').pop()));
-  const hepsi = [...new Set(D.konular.flatMap(k => k.sorular.map(q => q.f)).filter(Boolean))];
+  // önce soru resimleri, sonra özet sesleri (okulda internetsiz çalsın; Yusuf 2026-12-21)
+  const sesler = Object.values(D.sozel).flatMap(o => [...(o.ses || []), o.sesHepsi]);
+  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...sesler].filter(Boolean))];
   const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
   for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
   const gerekli = new Set(hepsi.map(f => f.split('/').pop())); // artık kullanılmayan eski resimleri sil
