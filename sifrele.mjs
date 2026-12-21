@@ -37,8 +37,8 @@ for (const k of veri.sorular.konular) for (const q of k.sorular || []) {
 // özet sesleri (Yusuf 2026-12-21): kaynak/ses/<ders>-NN.m4a → s/<ad>.bin, bölüm başına bir dosya
 let ses = 0;
 for (const d of ['edebiyat', 'din', 'inkilap']) {
-  veri[d].ses = veri[d].ozet.map((_, i) => {
-    const kf = `./kaynak/ses/${d}-${String(i + 1).padStart(2, '0')}.m4a`;
+  veri[d].ses = [...veri[d].ozet.map((_, i) => String(i + 1).padStart(2, '0')), 'hepsi'].map(n => { // son eleman = tek parça tam ses
+    const kf = `./kaynak/ses/${d}-${n}.m4a`;
     if (!existsSync(yol(kf))) return null;
     const bayt = readFileSync(yol(kf));
     const ad = createHash('sha256').update(b64(tuz) + kf + createHash('sha256').update(bayt).digest('hex')).digest('hex').slice(0, 20) + '.bin';
@@ -51,6 +51,7 @@ for (const d of ['edebiyat', 'din', 'inkilap']) {
   for (let i = 0; i < veri[d].ses.length; i++) { const x = veri[d].ses[i]; if (!x) continue;
     if (x.length > 1) { const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: x[1] }, anahtar, x[2])); writeFileSync(yol(`./s/${x[0]}`), Buffer.concat([Buffer.from(x[1]), Buffer.from(ct)])); }
     yazilan.add(x[0]); veri[d].ses[i] = `s/${x[0]}`; ses++; }
+  veri[d].sesHepsi = veri[d].ses.pop();
 }
 for (const f of readdirSync(yol('./s/'))) if (f.endsWith('.bin') && !yazilan.has(f)) unlinkSync(yol(`./s/${f}`)); // artık kullanılmayanlar
 

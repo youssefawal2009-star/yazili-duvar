@@ -312,15 +312,13 @@ function sozelCiz(id) {
 
 /* ---------- Özet sesi (Yusuf 2026-12-21): her bölümün yanında 🔊, üstte "Hepsini dinle" (bölümler sırayla) ---------- */
 const SES = { d: null, b: -1, hepsi: false, url: null };
-const sesVar = id => (D.sozel[id].ses || []).some(Boolean);
+const sesVar = id => !!D.sozel[id].sesHepsi;
 function sesCubugu() {
   let c = document.getElementById('ses-cubuk');
   if (!c) { c = document.createElement('div'); c.id = 'ses-cubuk'; c.hidden = true;
     c.innerHTML = '<span class="sc-ad"></span><audio controls preload="auto"></audio><button class="kapat" data-act="sesdur" aria-label="Kapat">✕</button>';
     document.body.appendChild(c);
-    c.querySelector('audio').addEventListener('ended', () => {
-      const l = D.sozel[SES.d].ses; let n = SES.b + 1; while (SES.hepsi && n < l.length && !l[n]) n++;
-      if (SES.hepsi && n < l.length) sesCal(SES.d, n, true); else sesDur(); });
+    c.querySelector('audio').addEventListener('ended', () => sesDur());
   }
   return c;
 }
@@ -329,20 +327,21 @@ function sesDur() {
   if (SES.url) URL.revokeObjectURL(SES.url);
   Object.assign(SES, { d: null, b: -1, hepsi: false, url: null }); if (D.sozel[gorunum]) ciz();
 }
-async function sesCal(id, b, hepsi) {
-  const l = D.sozel[id].ses || []; if (b < 0) b = l.findIndex(Boolean);
+async function sesCal(id, b, hepsi) { // hepsi = tek parça tam ses (çubukta toplam süre; Yusuf 2026-12-21)
+  const o = D.sozel[id]; const f = hepsi ? o.sesHepsi : (o.ses || [])[b]; if (!f) return;
+  const ad = hepsi ? `${kisaAd(id)} · Tamamı` : `${kisaAd(id)} · Bölüm ${b + 1}`;
   const c = sesCubugu(); const a = c.querySelector('audio');
   a.pause(); if (SES.url) URL.revokeObjectURL(SES.url);
   Object.assign(SES, { d: id, b, hepsi, url: null });
   c.hidden = false; c.style.setProperty('--renk', renk(id));
-  c.querySelector('.sc-ad').textContent = `${kisaAd(id)} · Bölüm ${b + 1}${hepsi ? ' / ' + l.length : ''} · yükleniyor…`;
+  c.querySelector('.sc-ad').textContent = `${ad} · yükleniyor…`;
   if (D.sozel[gorunum]) ciz();
   try {
-    const bayt = await soruBayt(l[b]);
+    const bayt = await soruBayt(f);
     const duz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(bayt, 0, 12) }, KEY, new Uint8Array(bayt, 12));
     if (SES.d !== id || SES.b !== b) return; // bu arada başka tuşa basıldı
     SES.url = URL.createObjectURL(new Blob([duz], { type: 'audio/mp4' }));
-    a.src = SES.url; c.querySelector('.sc-ad').textContent = `${kisaAd(id)} · Bölüm ${b + 1}${hepsi ? ' / ' + l.length : ''}`;
+    a.src = SES.url; c.querySelector('.sc-ad').textContent = ad;
     await a.play().catch(() => {});
   } catch (e) { if (SES.d === id && SES.b === b) { sesDur(); bildir('Ses açılamadı, internete bağlanınca tekrar dene'); } }
 }
