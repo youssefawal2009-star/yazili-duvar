@@ -512,9 +512,9 @@ function testCiz() {
   const q = test.sorular[test.i]; const sik = HARF.slice(0, q.s || 5).split('');
   const secildi = test.secim !== null;
   kat.innerHTML = `<div class="test" style="--renk:${renk(test.ders)}">
-    <div class="test-ust"><b>${esc(test.baslik)}</b><span class="soluk">${test.i + 1} / ${n} · ✓ ${test.dogru}</span><button class="kapat" data-act="testkapat" aria-label="Kapat">✕</button></div>
+    <div class="test-ust"><b>${esc(test.baslik)}</b><div class="kalem-arac">${kalemArac()}</div><span class="soluk">${test.i + 1} / ${n} · ✓ ${test.dogru}</span><button class="kapat" data-act="testkapat" aria-label="Kapat">✕</button></div>
     <div class="cubuk"><i style="width:${100 * test.i / n}%"></i></div>
-    <div class="soru-alan"><div><div class="soru-resim" id="soruResim"><span class="soluk">Soru yükleniyor…</span></div>${q.k ? `<p class="kaynak">${esc(q.k)}</p>` : ''}</div>
+    <div class="soru-alan"><div class="soru-sol"><div class="soru-resim" id="soruResim"><span class="soluk">Soru yükleniyor…</span></div>${q.k ? `<p class="kaynak">${esc(q.k)}</p>` : ''}<canvas class="cizim"></canvas></div>
       <div class="siklar">${sik.map((h, i) => {
         let c = '';
         if (secildi) { if (h === q.c) c = 'dogru'; else if (h === test.secim) c = 'yanlis'; else c = 'pasif'; }
@@ -522,8 +522,44 @@ function testCiz() {
       }).join('')}
         ${secildi ? `<p class="sonuc ${test.secim === q.c ? 'iyi' : 'kotu'}">${test.secim === q.c ? '✓ Doğru' : `✕ Doğru cevap ${q.c}`}</p>
         <button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : 'Sonucu gör →'}</button>` : '<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>'}</div></div></div>`;
+  cizimKur();
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
     .catch(() => { const r = document.getElementById('soruResim'); if (r) r.innerHTML = '<span class="soluk">Soru resmi açılamadı (internet?).</span>'; });
+}
+/* ---------- Soru üstüne kalem (Yusuf 2026-12-21): ✏️ aç/kapat, 4 renk, 🧽 temizle; çizim o soruya ait, şık seçince kaybolmaz ---------- */
+const KALEM = { acik: false, renk: '#1F1D1A' };
+const KALEM_RENK = [['#1F1D1A', 'Siyah'], ['#2563EB', 'Mavi'], ['#DC2626', 'Kırmızı'], ['#16A34A', 'Yeşil']];
+const kalemArac = () => `<button class="kalem-tus${KALEM.acik ? ' acik' : ''}" data-act="kalem" aria-label="Kalem" title="Kalem">✏️</button>${KALEM.acik
+  ? KALEM_RENK.map(([r, ad]) => `<button class="kalem-renk${KALEM.renk === r ? ' secili' : ''}" data-act="kalemrenk" data-r="${r}" style="--r:${r}" aria-label="${ad}" title="${ad}"></button>`).join('') + '<button class="kalem-tus" data-act="kalemsil" aria-label="Çizimi temizle" title="Temizle">🧽</button>' : ''}`;
+function cizimKur() {
+  const cv = document.querySelector('.test canvas.cizim'); if (!cv || !test) return;
+  const sayfa = cv.parentElement; test.cizim = test.cizim || {};
+  const izler = test.cizim[test.i] = test.cizim[test.i] || [];
+  const ctx = cv.getContext('2d');
+  const kalem = c => { ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; };
+  const boya = () => {
+    const r = sayfa.getBoundingClientRect(); const o = window.devicePixelRatio || 1;
+    cv.width = Math.round(r.width * o); cv.height = Math.round(r.height * o); ctx.setTransform(o, 0, 0, o, 0, 0);
+    for (const iz of izler) { kalem(iz.r); ctx.beginPath(); iz.p.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (iz.p.length === 1) ctx.lineTo(iz.p[0][0] + .1, iz.p[0][1]); ctx.stroke(); }
+  };
+  cv._boya = boya; cv._izler = izler;
+  new ResizeObserver(boya).observe(sayfa); boya();
+  cv.classList.toggle('acik', KALEM.acik);
+  let iz = null;
+  const nokta = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { if (!KALEM.acik) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    iz = { r: KALEM.renk, p: [nokta(e)] }; izler.push(iz); kalem(iz.r); ctx.beginPath(); ctx.moveTo(...iz.p[0]); ctx.lineTo(iz.p[0][0] + .1, iz.p[0][1]); ctx.stroke(); });
+  cv.addEventListener('pointermove', e => { if (!iz) return; e.preventDefault(); const a = iz.p[iz.p.length - 1], b = nokta(e); iz.p.push(b);
+    kalem(iz.r); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); });
+  const bitir = () => { iz = null; }; cv.addEventListener('pointerup', bitir); cv.addEventListener('pointercancel', bitir);
+}
+function kalemTus(act, r) {
+  if (act === 'kalem') KALEM.acik = !KALEM.acik;
+  else if (act === 'kalemrenk') { KALEM.renk = r; KALEM.acik = true; }
+  const cv = document.querySelector('.test canvas.cizim');
+  if (act === 'kalemsil' && cv) { cv._izler.length = 0; cv._boya(); }
+  const a = document.querySelector('.test .kalem-arac'); if (a) a.innerHTML = kalemArac();
+  if (cv) cv.classList.toggle('acik', KALEM.acik);
 }
 function sikSec(h) {
   if (!test || test.secim !== null || test.i >= test.sorular.length) return;
@@ -608,6 +644,7 @@ document.addEventListener('click', e => {
   else if (act === 'deneme') denemeAc(b.dataset.d);
   else if (act === 'yanlis') yanlisAc(b.dataset.d);
   else if (act === 'sik') sikSec(b.dataset.h);
+  else if (act === 'kalem' || act === 'kalemrenk' || act === 'kalemsil') kalemTus(act, b.dataset.r);
   else if (act === 'ileri') ileri();
   else if (act === 'testkapat') testKapat();
   else if (act === 'kartsifirla') kartSifirla(b.dataset.d);
