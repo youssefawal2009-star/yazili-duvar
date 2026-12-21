@@ -123,13 +123,43 @@ async function sifreyleAc(sifre, hatirla) {
 }
 function kilitle() { localStorage.removeItem(ANAHTAR_KAYIT); sessionStorage.removeItem(ANAHTAR_KAYIT); location.reload(); }
 const RESIM = new Map();
+// Soru resimleri (2026-12-21): okul ağı github.io'yu engelleyince sorular açılmıyordu (site önbellekten açılıyor ama
+// resimler önbellekte değildi). Artık: 1) kalıcı 'yolum-soru' önbelleği 2) kendi site 3) yedek adres raw.githubusercontent.
+// Resimler zaten şifreli; açılınca hepsi arka planda önbelleğe indirilir, sonra internetsiz de çalışır.
+const SORU_ONBELLEK = 'yolum-soru';
+const YEDEK_ADRES = f => `https://raw.githubusercontent.com/youssefawal2009-star/yazili-duvar/main/${f}`;
+const zamanli = (u, ms) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(u, { signal: c.signal }).finally(() => clearTimeout(t)); };
+async function soruBayt(f) {
+  const ob = 'caches' in self ? await caches.open(SORU_ONBELLEK).catch(() => null) : null;
+  const hazir = ob && await ob.match(f).catch(() => null);
+  if (hazir) return hazir.arrayBuffer();
+  for (const u of [f, YEDEK_ADRES(f)]) {
+    try {
+      const r = await zamanli(u, 15000); if (!r.ok) continue;
+      const b = await r.arrayBuffer();
+      if (ob) ob.put(f, new Response(b.slice(0))).catch(() => {});
+      return b;
+    } catch (e) { /* sıradaki adrese geç */ }
+  }
+  throw new Error('yok');
+}
 function soruResmi(q) { // şifreli soru resmini çöz → geçici adres
   if (!q.f) return Promise.resolve(null);
-  if (!RESIM.has(q.f)) RESIM.set(q.f, fetch(q.f).then(r => { if (!r.ok) throw new Error('yok'); return r.arrayBuffer(); })
+  if (!RESIM.has(q.f)) RESIM.set(q.f, soruBayt(q.f)
     .then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12)))
     .then(d => URL.createObjectURL(new Blob([d], { type: q.tip || 'image/png' })))
     .catch(e => { RESIM.delete(q.f); throw e; }));
   return RESIM.get(q.f);
+}
+async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte olanı atlar
+  if (!('caches' in self) || !D) return;
+  const ob = await caches.open(SORU_ONBELLEK).catch(() => null); if (!ob) return;
+  const var_ = new Set((await ob.keys()).map(r => new URL(r.url).pathname.split('/').pop()));
+  const hepsi = [...new Set(D.konular.flatMap(k => k.sorular.map(q => q.f)).filter(Boolean))];
+  const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
+  for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
+  const gerekli = new Set(hepsi.map(f => f.split('/').pop())); // artık kullanılmayan eski resimleri sil
+  (await ob.keys()).forEach(r => { if (!gerekli.has(new URL(r.url).pathname.split('/').pop())) ob.delete(r); });
 }
 
 /* ---------- küçük yardımcılar ---------- */
@@ -580,6 +610,7 @@ function ac(veri) {
   document.getElementById('kilit').classList.add('gizli');
   document.getElementById('uygulama').classList.remove('gizli');
   ciz();
+  setTimeout(() => sorulariOnbellegeAl().catch(() => {}), 3000);
 }
 (async function bas() {
   S = durumYukle();
