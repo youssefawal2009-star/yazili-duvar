@@ -272,12 +272,15 @@ function sayisalCiz(id) {
       sag = konuBitti(k) ? `<button class="btn ${r ? 'ikinci' : ''}" data-act="test" data-k="${k.id}">${r ? `Test ${r.d}/${r.t} · yeniden çöz` : `Teste başla · ${konuTesti(k).length} soru`}</button>`
         : '';
     }
-    return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><h3>${esc(baslik)}</h3>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
+    // Sınavda bu konudan kaç soru geliyor (Yusuf 2026-12-21): başlığın altında
+    const sv = k && k.sinav;
+    const sinav = sv ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}${sv.not ? ` · ${esc(sv.not)}` : ''}</p>` : '';
+    return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
-      <p><b>${kalanVideo(id)}</b> görev kaldı · ${p.biten}/${p.toplam} bitti · %${Math.round(100 * p.oran)}</p>
+      <p><b>${kalanVideo(id)}</b> görev kaldı · ${p.biten}/${p.toplam} bitti · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
       <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
       ${yanlisSorular(id).length ? `<button class="btn ikinci" data-act="yanlis" data-d="${id}">❌ Yanlışlarım · ${yanlisSorular(id).length}</button>` : ''}
