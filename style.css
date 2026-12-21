@@ -346,3 +346,4 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .soru-sol{position:relative}
 .soru-sol canvas.cizim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .soru-sol canvas.cizim.acik{pointer-events:auto;touch-action:none;cursor:crosshair}
+.soru-sol canvas.cizim.silgi{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='white' fill-opacity='.6' stroke='%23555' stroke-width='1.5'/%3E%3C/svg%3E") 12 12,cell}

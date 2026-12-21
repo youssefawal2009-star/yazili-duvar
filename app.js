@@ -526,40 +526,48 @@ function testCiz() {
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
     .catch(() => { const r = document.getElementById('soruResim'); if (r) r.innerHTML = '<span class="soluk">Soru resmi açılamadı (internet?).</span>'; });
 }
-/* ---------- Soru üstüne kalem (Yusuf 2026-12-21): ✏️ aç/kapat, 4 renk, 🧽 temizle; çizim o soruya ait, şık seçince kaybolmaz ---------- */
-const KALEM = { acik: false, renk: '#1F1D1A' };
+/* ---------- Soru üstüne kalem (Yusuf 2026-12-21): ✏️ aç/kapat, 4 renk, 🧽 silgi (parça siler), 🗑️ hepsini sil; çizim o soruya ait, şık seçince kaybolmaz ---------- */
+const KALEM = { acik: false, renk: '#1F1D1A', mod: 'kalem' };
 const KALEM_RENK = [['#1F1D1A', 'Siyah'], ['#2563EB', 'Mavi'], ['#DC2626', 'Kırmızı'], ['#16A34A', 'Yeşil']];
-const kalemArac = () => `<button class="kalem-tus${KALEM.acik ? ' acik' : ''}" data-act="kalem" aria-label="Kalem" title="Kalem">✏️</button>${KALEM.acik
-  ? KALEM_RENK.map(([r, ad]) => `<button class="kalem-renk${KALEM.renk === r ? ' secili' : ''}" data-act="kalemrenk" data-r="${r}" style="--r:${r}" aria-label="${ad}" title="${ad}"></button>`).join('') + '<button class="kalem-tus" data-act="kalemsil" aria-label="Çizimi temizle" title="Temizle">🧽</button>' : ''}`;
+const SILGI_KALINLIK = 22;
+const kalemArac = () => `<button class="kalem-tus${KALEM.acik && KALEM.mod === 'kalem' ? ' acik' : ''}" data-act="kalem" aria-label="Kalem" title="Kalem">✏️</button>${KALEM.acik
+  ? KALEM_RENK.map(([r, ad]) => `<button class="kalem-renk${KALEM.mod === 'kalem' && KALEM.renk === r ? ' secili' : ''}" data-act="kalemrenk" data-r="${r}" style="--r:${r}" aria-label="${ad}" title="${ad}"></button>`).join('')
+    + `<button class="kalem-tus${KALEM.mod === 'silgi' ? ' acik' : ''}" data-act="silgi" aria-label="Silgi" title="Silgi: üstünden geçtiğin yeri siler">🧽</button>`
+    + '<button class="kalem-tus" data-act="kalemsil" aria-label="Hepsini sil" title="Hepsini sil">🗑️</button>' : ''}`;
 function cizimKur() {
   const cv = document.querySelector('.test canvas.cizim'); if (!cv || !test) return;
   const sayfa = cv.parentElement; test.cizim = test.cizim || {};
   const izler = test.cizim[test.i] = test.cizim[test.i] || [];
   const ctx = cv.getContext('2d');
-  const kalem = c => { ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; };
+  const kalem = iz => { const sil = iz.r === 'sil'; ctx.globalCompositeOperation = sil ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = sil ? '#000' : iz.r; ctx.lineWidth = sil ? SILGI_KALINLIK : 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; };
   const boya = () => {
     const r = sayfa.getBoundingClientRect(); const o = window.devicePixelRatio || 1;
     cv.width = Math.round(r.width * o); cv.height = Math.round(r.height * o); ctx.setTransform(o, 0, 0, o, 0, 0);
-    for (const iz of izler) { kalem(iz.r); ctx.beginPath(); iz.p.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (iz.p.length === 1) ctx.lineTo(iz.p[0][0] + .1, iz.p[0][1]); ctx.stroke(); }
+    for (const iz of izler) { kalem(iz); ctx.beginPath(); iz.p.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (iz.p.length === 1) ctx.lineTo(iz.p[0][0] + .1, iz.p[0][1]); ctx.stroke(); }
   };
   cv._boya = boya; cv._izler = izler;
   new ResizeObserver(boya).observe(sayfa); boya();
-  cv.classList.toggle('acik', KALEM.acik);
+  kalemImleci(cv);
   let iz = null;
   const nokta = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.addEventListener('pointerdown', e => { if (!KALEM.acik) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    iz = { r: KALEM.renk, p: [nokta(e)] }; izler.push(iz); kalem(iz.r); ctx.beginPath(); ctx.moveTo(...iz.p[0]); ctx.lineTo(iz.p[0][0] + .1, iz.p[0][1]); ctx.stroke(); });
+    iz = { r: KALEM.mod === 'silgi' ? 'sil' : KALEM.renk, p: [nokta(e)] }; izler.push(iz); kalem(iz); ctx.beginPath(); ctx.moveTo(...iz.p[0]); ctx.lineTo(iz.p[0][0] + .1, iz.p[0][1]); ctx.stroke(); });
   cv.addEventListener('pointermove', e => { if (!iz) return; e.preventDefault(); const a = iz.p[iz.p.length - 1], b = nokta(e); iz.p.push(b);
-    kalem(iz.r); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); });
+    kalem(iz); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); });
   const bitir = () => { iz = null; }; cv.addEventListener('pointerup', bitir); cv.addEventListener('pointercancel', bitir);
 }
+function kalemImleci(cv) {
+  cv.classList.toggle('acik', KALEM.acik); cv.classList.toggle('silgi', KALEM.acik && KALEM.mod === 'silgi');
+}
 function kalemTus(act, r) {
-  if (act === 'kalem') KALEM.acik = !KALEM.acik;
-  else if (act === 'kalemrenk') { KALEM.renk = r; KALEM.acik = true; }
+  if (act === 'kalem') { if (KALEM.acik && KALEM.mod === 'kalem') KALEM.acik = false; else { KALEM.acik = true; KALEM.mod = 'kalem'; } }
+  else if (act === 'kalemrenk') { KALEM.renk = r; KALEM.acik = true; KALEM.mod = 'kalem'; }
+  else if (act === 'silgi') { KALEM.acik = true; KALEM.mod = KALEM.mod === 'silgi' ? 'kalem' : 'silgi'; }
   const cv = document.querySelector('.test canvas.cizim');
   if (act === 'kalemsil' && cv) { cv._izler.length = 0; cv._boya(); }
   const a = document.querySelector('.test .kalem-arac'); if (a) a.innerHTML = kalemArac();
-  if (cv) cv.classList.toggle('acik', KALEM.acik);
+  if (cv) kalemImleci(cv);
 }
 function sikSec(h) {
   if (!test || test.secim !== null || test.i >= test.sorular.length) return;
@@ -644,7 +652,7 @@ document.addEventListener('click', e => {
   else if (act === 'deneme') denemeAc(b.dataset.d);
   else if (act === 'yanlis') yanlisAc(b.dataset.d);
   else if (act === 'sik') sikSec(b.dataset.h);
-  else if (act === 'kalem' || act === 'kalemrenk' || act === 'kalemsil') kalemTus(act, b.dataset.r);
+  else if (act === 'kalem' || act === 'kalemrenk' || act === 'silgi' || act === 'kalemsil') kalemTus(act, b.dataset.r);
   else if (act === 'ileri') ileri();
   else if (act === 'testkapat') testKapat();
   else if (act === 'kartsifirla') kartSifirla(b.dataset.d);
