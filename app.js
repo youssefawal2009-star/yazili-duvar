@@ -460,7 +460,11 @@ const karistir = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.
 // sona tarar; soru, kendi testindeki yeri videonun konudaki yerine en yakın olanlardan seçilir.
 // Önce hiç çözülmemiş, sonra yanlış yapılmış sorular; konu testinin soruları mümkünse ayrılmaz (taze kalsın).
 function videoSorulari(id) {
-  const k = D.konu[D.gk[id]]; const ana = konuAna(k);
+  const k = D.konu[D.gk[id]];
+  // Hocanın PDF'i (Yusuf 2026-12-21): sorular videonun içeriğine göre elle eşleştirildi (q.v = video kimlikleri)
+  const esli = k.sorular.filter(q => q.v && q.v.includes(id));
+  if (esli.length) return esli;
+  const ana = konuAna(k);
   const sira = Math.max(0, ana.indexOf(id)); const n = Math.max(1, ana.length);
   const hedef = D.gh[id].ek ? 0.5 : (sira + 0.5) / n;
   const testAdi = q => (q.k || '').split(',')[0];
@@ -472,7 +476,7 @@ function videoSorulari(id) {
 }
 function videoTestAc(id) {
   const k = D.konu[D.gk[id]]; if (!k || !k.sorular.length) return;
-  test = { tur: 'video', ders: k.ders, konu: k.id, video: id, baslik: `${D.gh[id].b} · ${VIDEO_SORU} soru`, sorular: videoSorulari(id), i: 0, secim: null, dogru: 0, yanlis: [] };
+  test = { tur: 'video', ders: k.ders, konu: k.id, video: id, baslik: `${D.gh[id].b} · ${videoSorulari(id).length} soru`, sorular: videoSorulari(id), i: 0, secim: null, dogru: 0, yanlis: [] };
   testCiz();
 }
 function testAc(konuId) {
@@ -605,7 +609,7 @@ function gorevDegistir(id) {
   S.bitti[id] = t; aktifYap();
   kaydet(); ciz();
   const k = D.konu[D.gk[id]];
-  if (k && k.sorular.length && !g.prova) { bildir(`✅ Aferin! Şimdi ${VIDEO_SORU} soru.`); setTimeout(() => videoTestAc(id), 500); }
+  if (k && k.sorular.length && !g.prova) { bildir(`✅ Aferin! Şimdi ${videoSorulari(id).length} soru.`); setTimeout(() => videoTestAc(id), 500); }
   else bildir('Aferin! ✅');
   const dn = denemeDurumu(g.ders); if (dn && dn.hazir && !g.ek) setTimeout(() => bildir(`🧪 ${dersAdi(g.ders)} ara denemesi hazır!`), 2600);
 }
