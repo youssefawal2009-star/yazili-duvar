@@ -313,10 +313,9 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .genel-kutu .ad small{display:block;font-weight:400;font-size:12.5px;color:var(--soluk)}
 .genel-kutu .mini{position:absolute;left:14px;right:14px;bottom:8px;height:3px;border-radius:3px;background:var(--cizgi2);overflow:hidden}
 .genel-kutu .mini i{display:block;height:100%;background:var(--renk)}
-.gun-rozet{flex:none;display:flex;flex-direction:column;align-items:center;min-width:42px;padding:4px 6px;border-radius:10px;background:var(--cizgi2);line-height:1.1}
+.gun-rozet{flex:none;display:flex;flex-direction:column;align-items:center;min-width:42px;padding:4px 6px;border-radius:10px;background:color-mix(in srgb,var(--renk) 12%,transparent);line-height:1.1}
 .gun-rozet b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
 .gun-rozet small{font-size:10.5px;color:var(--soluk);white-space:nowrap}
-.gun-rozet.ilk{background:color-mix(in srgb,var(--renk) 16%,transparent)}
 .gun-rozet.bugun{background:#FDE7D3}
 .gun-rozet.bitti{opacity:.55}
 #yazdir{display:none}

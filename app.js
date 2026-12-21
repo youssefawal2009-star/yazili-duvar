@@ -236,12 +236,10 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
   for (const x of Object.values(S.ayar.sinav)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
   // Her dersin kendi sınavına kalan gün (Yusuf 2026-12-21)
-  const ilkDersler = en === null ? [] : Object.keys(S.ayar.sinav).filter(id => gunFarki(g, S.ayar.sinav[id]) === en);
-  const ilkYazi = !ilkDersler.length ? '' : `İlk sınav: ${uzunTarih(S.ayar.sinav[ilkDersler[0]])} · ${ilkDersler.length > 2 ? ilkDersler.length + ' ders aynı gün' : ilkDersler.map(kisaAd).join(', ')}`;
   const gunRozet = id => { const x = S.ayar.sinav[id]; if (!x) return ''; const f = gunFarki(g, x);
     if (f < 0) return '<span class="gun-rozet bitti"><b>✓</b><small>bitti</small></span>';
     if (f === 0) return '<span class="gun-rozet bugun"><b>📝</b><small>bugün</small></span>';
-    return `<span class="gun-rozet${f === en ? ' ilk' : ''}" title="Sınav: ${uzunTarih(x)}"><b>${f}</b><small>gün</small></span>`; };
+    return `<span class="gun-rozet" title="Sınav: ${uzunTarih(x)}"><b>${f}</b><small>gün</small></span>`; };
   const kartSay = id => { const ks = D.sozel[id].kartlar; return { gor: ks.filter(c => S.kart[c.id]).length, top: ks.length }; };
   const kutu = (id, alt, oran) => `<button class="genel-kutu" data-act="git" data-g="${id}" style="--renk:${renk(id)}">
       <span class="emo">${dersEmoji(id)}</span><span class="ad">${esc(kisaAd(id))}<small>${alt}</small></span>
@@ -249,7 +247,7 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const yuzde = Math.round(100 * genelIlerleme());
   return `<section class="yolum-bas">
       <h1>Yolum</h1>
-      ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}<small>${esc(ilkYazi)}</small></span></div>` : ''}
+      ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
       <div class="genel-cubuk"><div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div><div class="cubuk"><i style="width:${yuzde}%"></i></div></div>
     </section>
     ${denemeSeridi()}
