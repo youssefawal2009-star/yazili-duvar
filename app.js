@@ -10,6 +10,7 @@ const KGUN = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const HARF = 'ABCDE';
 const DENEME_EN_COK = 20;                   // ara denemede en fazla soru
+const VIDEO_ESLI_EN_COK = 8;                // videoya elle bağlı sorulardan en çok kaçı bir seferde
 const VIDEO_SORU = 5;                       // her videodan sonra kaç soru (Yusuf 2026-12-16)
 
 const VARSAYILAN = {
@@ -465,7 +466,16 @@ function videoSorulari(id) {
   const k = D.konu[D.gk[id]];
   // Hocanın PDF'i (Yusuf 2026-12-21): sorular videonun içeriğine göre elle eşleştirildi (q.v = video kimlikleri)
   const esli = k.sorular.filter(q => q.v && q.v.includes(id));
-  if (esli.length) return esli;
+  if (esli.length && esli.length <= VIDEO_ESLI_EN_COK) return esli;
+  // Kimya (2026-12-22): havuz büyükse alt konulardan (q.a) sırayla 1'er soru; önce çözülmemiş, sonra yanlış olanlar
+  if (esli.length) {
+    const testte = new Set(konuTesti(k).map(q => q.id));
+    const p = q => (S.soru[q.id] === undefined ? 0 : S.soru[q.id] === false ? 10 : 20) + (testte.has(q.id) ? 3 : 0);
+    const gruplar = [...new Set(esli.map(q => q.a))].map(a => esli.filter(q => q.a === a).sort((x, y) => p(x) - p(y)));
+    const sec = [];
+    for (let i = 0; sec.length < VIDEO_ESLI_EN_COK; i++) for (const g of gruplar) if (g[i] && sec.length < VIDEO_ESLI_EN_COK) sec.push(g[i]);
+    return esli.filter(q => sec.includes(q));
+  }
   const ana = konuAna(k);
   const sira = Math.max(0, ana.indexOf(id)); const n = Math.max(1, ana.length);
   const hedef = D.gh[id].ek ? 0.5 : (sira + 0.5) / n;
