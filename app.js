@@ -152,7 +152,7 @@ function soruResmi(q) { // şifreli soru resmini çöz → geçici adres
     .catch(e => { RESIM.delete(q.f); throw e; }));
   return RESIM.get(q.f);
 }
-// Çözüm videosu (Yusuf 2026-12-22): soru cevaplanınca "▶ Çözümü izle" → sesli, renkli çizimli video
+// Çözüm videosu (Yusuf 2026-12-22): "▶ Çözümü izle" cevaptan önce de sonra da açılır → sesli, renkli çizimli video
 function cozumAc() {
   const q = test && test.sorular[test.i]; const kutu = document.querySelector('#katman .test'); if (!q || !q.coz || !kutu || kutu.querySelector('.cozum')) return;
   const d = document.createElement('div'); d.className = 'cozum';
@@ -572,7 +572,7 @@ function testCiz() {
         return `<button class="sik ${c}" data-act="sik" data-h="${h}" ${secildi ? 'disabled' : ''}>${h}<small>${i + 1}</small></button>`;
       }).join('')}
         ${secildi ? `<p class="sonuc ${test.secim === q.c ? 'iyi' : 'kotu'}">${test.secim === q.c ? '✓ Doğru' : `✕ Doğru cevap ${q.c}`}</p>
-        ${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : '<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>'}</div></div></div>`;
+        ${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>`}</div></div></div>`;
   cizimKur();
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
     .catch(() => { const r = document.getElementById('soruResim'); if (r) r.innerHTML = '<span class="soluk">Soru resmi açılamadı (internet?).</span>'; });
