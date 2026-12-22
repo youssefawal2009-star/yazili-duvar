@@ -130,13 +130,13 @@ const RESIM = new Map();
 const SORU_ONBELLEK = 'yolum-soru';
 const YEDEK_ADRES = f => `https://raw.githubusercontent.com/youssefawal2009-star/yazili-duvar/main/${f}`;
 const zamanli = (u, ms) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(u, { signal: c.signal }).finally(() => clearTimeout(t)); };
-async function soruBayt(f) {
+async function soruBayt(f, ms = 15000) {
   const ob = 'caches' in self ? await caches.open(SORU_ONBELLEK).catch(() => null) : null;
   const hazir = ob && await ob.match(f).catch(() => null);
   if (hazir) return hazir.arrayBuffer();
   for (const u of [f, YEDEK_ADRES(f)]) {
     try {
-      const r = await zamanli(u, 15000); if (!r.ok) continue;
+      const r = await zamanli(u, ms); if (!r.ok) continue;
       const b = await r.arrayBuffer();
       if (ob) ob.put(f, new Response(b.slice(0))).catch(() => {});
       return b;
@@ -152,13 +152,26 @@ function soruResmi(q) { // şifreli soru resmini çöz → geçici adres
     .catch(e => { RESIM.delete(q.f); throw e; }));
   return RESIM.get(q.f);
 }
+// Çözüm videosu (Yusuf 2026-12-22): soru cevaplanınca "▶ Çözümü izle" → sesli, renkli çizimli video
+function cozumAc() {
+  const q = test && test.sorular[test.i]; const kutu = document.querySelector('#katman .test'); if (!q || !q.coz || !kutu || kutu.querySelector('.cozum')) return;
+  const d = document.createElement('div'); d.className = 'cozum';
+  d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><span class="soluk">Çözüm yükleniyor…</span>'; kutu.appendChild(d);
+  soruBayt(q.coz, 90000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
+    if (!d.isConnected) return;
+    const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.autoplay = true;
+    v.src = d.dataset.u = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
+    d.querySelector('span').replaceWith(v); v.play().catch(() => {});
+  }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Çözüm açılamadı (internet?).'; });
+}
+function cozumKapat() { const d = document.querySelector('.cozum'); if (!d) return false; if (d.dataset.u) URL.revokeObjectURL(d.dataset.u); d.remove(); return true; }
 async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte olanı atlar
   if (!('caches' in self) || !D) return;
   const ob = await caches.open(SORU_ONBELLEK).catch(() => null); if (!ob) return;
   const var_ = new Set((await ob.keys()).map(r => new URL(r.url).pathname.split('/').pop()));
   // önce soru resimleri, sonra özet sesleri (okulda internetsiz çalsın; Yusuf 2026-12-21)
   const sesler = Object.values(D.sozel).flatMap(o => [...(o.ses || []), o.sesHepsi]);
-  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...sesler].filter(Boolean))];
+  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz))].filter(Boolean))];
   const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
   for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
   const gerekli = new Set(hepsi.map(f => f.split('/').pop())); // artık kullanılmayan eski resimleri sil
@@ -174,7 +187,9 @@ const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: '�
 const dersEmoji = id => (D.ders[id] || D.sozel[id] || {}).emoji || '';
 const renk = id => `var(--r-${id})`;
 const anaGorevler = id => D.ders[id].gorevler; // hepsi sayılır: soru çözümü videoları ve provalar dahil (Yusuf 2026-12-16)
-function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova); }
+// Matematik ve fizikte SADECE Yusuf'un verdiği sorular (2026-12-22): soru bağlanmamış videoda soru düğmesi/tiki yok
+const SADECE_HOCA = { mat: 1, fiz: 1 };
+function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
 const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
 const kalanVideo = id => anaGorevler(id).filter(g => !tamam(g.id)).length;
@@ -285,7 +300,7 @@ function sayisalCiz(id) {
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
       <p><b>${kalanVideo(id)}</b> görev kaldı · ${p.biten}/${p.toplam} bitti · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
-      <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
+      <div class="sag-tuslar">${hocaSorulari(id).length ? `<button class="btn" data-act="hoca" data-d="${id}">📋 Hocanın soruları · ${hocaSorulari(id).length}</button>` : ''}${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
       ${yanlisSorular(id).length ? `<button class="btn ikinci" data-act="yanlis" data-d="${id}">❌ Yanlışlarım · ${yanlisSorular(id).length}</button>` : ''}
       ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div></section>
     ${denemeler ? `<p>${denemeler}</p>` : ''}
@@ -466,7 +481,7 @@ function videoSorulari(id) {
   const k = D.konu[D.gk[id]];
   // Hocanın PDF'i (Yusuf 2026-12-21): sorular videonun içeriğine göre elle eşleştirildi (q.v = video kimlikleri)
   const esli = k.sorular.filter(q => q.v && q.v.includes(id));
-  if (esli.length && esli.length <= VIDEO_ESLI_EN_COK) return esli;
+  if (esli.length <= VIDEO_ESLI_EN_COK && (esli.length || SADECE_HOCA[k.ders])) return esli;
   // Kimya (2026-12-22): havuz büyükse alt konulardan (q.a) sırayla 1'er soru; önce çözülmemiş, sonra yanlış olanlar
   if (esli.length) {
     const testte = new Set(konuTesti(k).map(q => q.id));
@@ -487,7 +502,7 @@ function videoSorulari(id) {
   return k.sorular.map((q, i) => ({ q, i, p: puan(q) })).sort((a, b) => a.p - b.p).slice(0, VIDEO_SORU).sort((a, b) => a.i - b.i).map(x => x.q);
 }
 function videoTestAc(id) {
-  const k = D.konu[D.gk[id]]; if (!k || !k.sorular.length) return;
+  const k = D.konu[D.gk[id]]; if (!soruluVideo(id)) return;
   test = { tur: 'video', ders: k.ders, konu: k.id, video: id, baslik: `${D.gh[id].b} · ${videoSorulari(id).length} soru`, sorular: videoSorulari(id), i: 0, secim: null, dogru: 0, yanlis: [] };
   testCiz();
 }
@@ -513,6 +528,23 @@ function yanlisAc(dersId) {
   test = { tur: 'yanlis', ders: dersId, baslik: `${dersAdi(dersId)} · Yanlışlarım`, sorular, i: 0, secim: null, dogru: 0, yanlis: [] };
   testCiz();
 }
+// 📋 Hocanın soruları (Yusuf 2026-12-22): matematik ve fizikte üstteki tek tuş; numaralı liste, istediğini aç
+const hocaSorulari = dersId => { const g = new Set(); return D.konular.filter(k => k.ders === dersId).flatMap(k => k.sorular).filter(q => q.no && !g.has(q.no) && g.add(q.no)).sort((a, b) => a.no - b.no); };
+function hocaListe(dersId) {
+  const hepsi = hocaSorulari(dersId); if (!hepsi.length) return;
+  const kat = document.getElementById('katman'); document.body.classList.add('kilitli'); kat.classList.add('acik'); hocaAcik = dersId;
+  const dogru = hepsi.filter(q => S.soru[q.id] === true).length; const var_ = new Set(hepsi);
+  const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}</button>`; };
+  kat.innerHTML = `<div class="test hoca" style="--renk:${renk(dersId)}"><div class="test-ust"><b>📋 Hocanın soruları · ${hepsi.length}</b><span class="soluk">✓ ${dogru}</span><button class="kapat" data-act="hocakapat" aria-label="Kapat">✕</button></div>
+    ${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); return l.length ? `<h4>${esc(k.ad)}</h4><div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''; }).join('')}
+    ${hepsi.some(q => q.yildiz) ? '<p class="soluk kucuk">⭐ Hoca “sorabilirim” dedi</p>' : ''}</div>`;
+}
+let hocaAcik = null;
+function hocaAc(dersId, no) {
+  const sorular = hocaSorulari(dersId); const i = sorular.findIndex(q => q.no === no); if (i < 0) return;
+  hocaAcik = null; test = { tur: 'hoca', ders: dersId, baslik: 'Hocanın soruları', sorular, i, secim: null, dogru: 0, yanlis: [] }; testCiz();
+}
+const ETIKET = { video: '🎬 Videodan', kazanim: '📘 Kazanımdan', yusuf: '👤 Yusuf verdi' }; // sorunun kaynağı (Yusuf 2026-12-22)
 function testCiz() {
   const kat = document.getElementById('katman');
   if (!test) { kat.classList.remove('acik'); kat.innerHTML = ''; document.body.classList.remove('kilitli'); return; }
@@ -533,14 +565,14 @@ function testCiz() {
   kat.innerHTML = `<div class="test" style="--renk:${renk(test.ders)}">
     <div class="test-ust"><b>${esc(test.baslik)}</b><div class="kalem-arac">${kalemArac()}</div><span class="soluk">${test.i + 1} / ${n} · ✓ ${test.dogru}</span><button class="kapat" data-act="testkapat" aria-label="Kapat">✕</button></div>
     <div class="cubuk"><i style="width:${100 * test.i / n}%"></i></div>
-    <div class="soru-alan"><div class="soru-sol"><div class="soru-resim" id="soruResim"><span class="soluk">Soru yükleniyor…</span></div>${q.k ? `<p class="kaynak">${esc(q.k)}</p>` : ''}<canvas class="cizim"></canvas></div>
+    <div class="soru-alan"><div class="soru-sol">${ETIKET[q.et] ? `<span class="soru-etiket ${q.et}">${ETIKET[q.et]}</span>` : ''}${q.yildiz ? '<span class="soru-etiket yildiz">⭐ Hoca sorabilir</span>' : ''}<div class="soru-resim" id="soruResim"><span class="soluk">Soru yükleniyor…</span></div>${q.k ? `<p class="kaynak">${esc(q.k)}</p>` : ''}<canvas class="cizim"></canvas></div>
       <div class="siklar">${sik.map((h, i) => {
         let c = '';
         if (secildi) { if (h === q.c) c = 'dogru'; else if (h === test.secim) c = 'yanlis'; else c = 'pasif'; }
         return `<button class="sik ${c}" data-act="sik" data-h="${h}" ${secildi ? 'disabled' : ''}>${h}<small>${i + 1}</small></button>`;
       }).join('')}
         ${secildi ? `<p class="sonuc ${test.secim === q.c ? 'iyi' : 'kotu'}">${test.secim === q.c ? '✓ Doğru' : `✕ Doğru cevap ${q.c}`}</p>
-        <button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : 'Sonucu gör →'}</button>` : '<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>'}</div></div></div>`;
+        ${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : '<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>'}</div></div></div>`;
   cizimKur();
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
     .catch(() => { const r = document.getElementById('soruResim'); if (r) r.innerHTML = '<span class="soluk">Soru resmi açılamadı (internet?).</span>'; });
@@ -598,6 +630,7 @@ function sikSec(h) {
 function ileri() {
   if (!test || test.secim === null) return;
   test.i++; test.secim = null;
+  if (test.tur === 'hoca' && test.i >= test.sorular.length) return testKapat();
   if (test.i >= test.sorular.length) {
     const g = bugun();
     if (test.tur === 'konu') S.test[test.konu] = { d: test.dogru, t: test.sorular.length, gun: g };
@@ -607,7 +640,7 @@ function ileri() {
   }
   testCiz();
 }
-function testKapat() { test = null; testCiz(); ciz(); }
+function testKapat() { const d = test && test.tur === 'hoca' ? test.ders : null; hocaAcik = null; test = null; testCiz(); ciz(); if (d) hocaListe(d); } // hocanın sorusundan çıkınca listeye dön
 
 /* ---------- işaretleme ---------- */
 function aktifYap() { S.aktif[bugun()] = true; }
@@ -621,7 +654,7 @@ function gorevDegistir(id) {
   S.bitti[id] = t; aktifYap();
   kaydet(); ciz();
   const k = D.konu[D.gk[id]];
-  if (k && k.sorular.length && !g.prova) { bildir(`✅ Aferin! Şimdi ${videoSorulari(id).length} soru.`); setTimeout(() => videoTestAc(id), 500); }
+  if (soruluVideo(id)) { bildir(`✅ Aferin! Şimdi ${videoSorulari(id).length} soru.`); setTimeout(() => videoTestAc(id), 500); }
   else bildir('Aferin! ✅');
   const dn = denemeDurumu(g.ders); if (dn && dn.hazir && !g.ek) setTimeout(() => bildir(`🧪 ${dersAdi(g.ders)} ara denemesi hazır!`), 2600);
 }
@@ -670,9 +703,14 @@ document.addEventListener('click', e => {
     kaydet(); ciz(); }
   else if (act === 'deneme') denemeAc(b.dataset.d);
   else if (act === 'yanlis') yanlisAc(b.dataset.d);
+  else if (act === 'hoca') hocaListe(b.dataset.d);
+  else if (act === 'hocasoru') hocaAc(b.dataset.d, +b.dataset.n);
+  else if (act === 'hocakapat') testKapat();
   else if (act === 'sik') sikSec(b.dataset.h);
   else if (act === 'kalem' || act === 'kalemrenk' || act === 'silgi' || act === 'kalemsil') kalemTus(act, b.dataset.r);
   else if (act === 'ileri') ileri();
+  else if (act === 'cozum') cozumAc();
+  else if (act === 'cozumkapat') cozumKapat();
   else if (act === 'testkapat') testKapat();
   else if (act === 'kartsifirla') kartSifirla(b.dataset.d);
   else if (act === 'kartbasla') oturumBaslat(b.dataset.d || 'hepsi', false);
@@ -696,7 +734,9 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   if (!D || e.target.tagName === 'INPUT') return;
+  if (hocaAcik && !test) { if (e.key === 'Escape') testKapat(); return; }
   if (test) {
+    if (document.querySelector('.cozum')) { if (e.key === 'Escape') cozumKapat(); return; }
     if (e.key === 'Escape') testKapat();
     else if (test.secim === null) {
       const n = test.i < test.sorular.length ? (test.sorular[test.i].s || 5) : 0;

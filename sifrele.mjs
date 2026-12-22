@@ -21,9 +21,22 @@ const anahtar = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: tuz, itera
 // soru resimleri
 const TUR = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 if (!existsSync(yol('./s/'))) mkdirSync(yol('./s/'));
-const yazilan = new Set(); let resim = 0;
+const yazilan = new Set(); let resim = 0, cozum = 0;
+// çözüm videosu (Yusuf 2026-12-22): kaynak/cozum/video/<soru resminin adı>.mp4 varsa → q.coz; q.et = sorunun kaynağı (video | kazanim | yusuf)
+async function dosyaSifrele(kf, bayt) {
+  const ad = createHash('sha256').update(b64(tuz) + kf + createHash('sha256').update(bayt).digest('hex')).digest('hex').slice(0, 20) + '.bin';
+  if (!existsSync(yol(`./s/${ad}`))) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, anahtar, bayt));
+    writeFileSync(yol(`./s/${ad}`), Buffer.concat([Buffer.from(iv), Buffer.from(ct)]));
+  }
+  yazilan.add(ad); return `s/${ad}`;
+}
 for (const k of veri.sorular.konular) for (const q of k.sorular || []) {
   if (!q.img) continue;
+  q.et = q.et || (q.img.startsWith('fiz-cap') ? 'yusuf' : 'kazanim');
+  const cz = `./kaynak/cozum/video/${q.img.replace(/\.[a-z]+$/i, '')}.mp4`;
+  if (existsSync(yol(cz))) { q.coz = await dosyaSifrele(cz, readFileSync(yol(cz))); cozum++; }
   const bayt = readFileSync(yol(`./kaynak/soru/${q.img}`));
   const ad = createHash('sha256').update(b64(tuz) + q.img + createHash('sha256').update(bayt).digest('hex')).digest('hex').slice(0, 20) + '.bin';
   if (!existsSync(yol(`./s/${ad}`))) { // aynı resim zaten şifreliyse dokunma
@@ -58,4 +71,4 @@ for (const f of readdirSync(yol('./s/'))) if (f.endsWith('.bin') && !yazilan.has
 const iv = crypto.getRandomValues(new Uint8Array(12));
 const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, anahtar, new TextEncoder().encode(JSON.stringify(veri)));
 writeFileSync(yol('./veri.json'), JSON.stringify({ v: 1, it: IT, salt: b64(tuz), iv: b64(iv), ct: b64(new Uint8Array(ct)) }));
-console.log('veri.json hazır:', Math.round(ct.byteLength / 1024), 'KB şifreli ·', resim, 'soru resmi ·', ses, 'ses');
+console.log('veri.json hazır:', Math.round(ct.byteLength / 1024), 'KB şifreli ·', resim, 'soru resmi ·', cozum, 'çözümlü soru ·', ses, 'ses');

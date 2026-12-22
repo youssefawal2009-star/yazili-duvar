@@ -349,3 +349,21 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .soru-sol canvas.cizim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .soru-sol canvas.cizim.acik{pointer-events:auto;touch-action:none;cursor:crosshair}
 .soru-sol canvas.cizim.silgi{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='white' fill-opacity='.6' stroke='%23555' stroke-width='1.5'/%3E%3C/svg%3E") 12 12,cell}
+
+/* sorunun kaynağı + çözüm videosu (Yusuf 2026-12-22) */
+.soru-etiket{display:inline-block;font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:99px;margin-bottom:8px;background:#E3EFFF;color:#1C5BB8}
+.soru-etiket.video{background:#FDE8E8;color:#B42318}.soru-etiket.yusuf{background:#E4F6EA;color:#14743F}
+.cozum{position:fixed;inset:14px;z-index:60;background:#fffdf7;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:52px 12px 12px}
+.cozum video{width:100%;height:100%;object-fit:contain;border-radius:12px;outline:none}
+.cozum .kapat{position:absolute;top:10px;right:12px}
+
+/* 📋 Hocanın soruları listesi (2026-12-22) */
+.soru-etiket.yildiz{background:#FFF1C9;color:#7A5200;margin-left:6px}
+.hoca h4{margin:18px 0 8px;font-size:14px;color:var(--soluk)}
+.hoca-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}
+.hoca-no{position:relative;height:52px;border-radius:12px;font-size:18px;font-weight:700;background:var(--zemin);box-shadow:inset 0 0 0 1px var(--cizgi)}
+.hoca-no:hover{box-shadow:inset 0 0 0 2px var(--renk)}
+.hoca-no.dogru{background:var(--yesil);color:#fff}.hoca-no.yanlis{background:var(--kirmizi);color:#fff}
+.hoca-no i{position:absolute;top:2px;right:4px;font-size:11px;font-style:normal}
+/* telefonda dört tuş ekrana sığsın: 2 + 2 (2026-12-22; "Sorular" ekranın dışına taşıyordu) */
+@media (max-width:720px){.gorev .sat-tus{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;min-width:0}.gorev .sat-tus>*{min-width:0;width:auto;justify-content:center}}
