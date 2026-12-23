@@ -558,7 +558,7 @@ function hocaListe(dersId) {
   const dogru = hepsi.filter(q => S.soru[q.id] === true).length; const var_ = new Set(hepsi);
   const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}</button>`; };
   kat.innerHTML = `<div class="test hoca" style="--renk:${renk(dersId)}"><div class="test-ust"><b>📋 Hocanın soruları · ${hepsi.length}</b><span class="soluk">✓ ${dogru}</span><button class="kapat" data-act="hocakapat" aria-label="Kapat">✕</button></div>
-    ${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); return l.length ? `<h4>${esc(k.ad)}</h4><div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''; }).join('')}
+    ${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); const sv = k.sinav; return l.length ? `<h4>${esc(k.ad)}${sv && sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</h4>${sv && sv.not ? `<p class="hoca-not">${esc(sv.not)}</p>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''; }).join('')}
     ${hepsi.some(q => q.yildiz) ? '<p class="soluk kucuk">⭐ Hoca “sorabilirim” dedi</p>' : ''}</div>`;
 }
 let hocaAcik = null;

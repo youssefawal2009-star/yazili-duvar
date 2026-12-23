@@ -371,7 +371,9 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 
 /* 📋 Hocanın soruları listesi (2026-12-22) */
 .soru-etiket.yildiz{background:#FFF1C9;color:#7A5200;margin-left:6px}
-.hoca h4{margin:18px 0 8px;font-size:14px;color:var(--soluk)}
+.hoca h4{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:18px 0 8px;font-size:14px;color:var(--soluk)}
+.hoca-sinav{padding:3px 10px;border-radius:99px;font-size:13px;white-space:nowrap;color:var(--renk);background:color-mix(in srgb,var(--renk) 12%,transparent)}
+.hoca-not{margin:-4px 0 8px;font-size:13px;color:var(--soluk)}
 .hoca-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}
 .hoca-no{position:relative;height:52px;border-radius:12px;font-size:18px;font-weight:700;background:var(--zemin);box-shadow:inset 0 0 0 1px var(--cizgi)}
 .hoca-no:hover{box-shadow:inset 0 0 0 2px var(--renk)}
