@@ -381,3 +381,14 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .hoca-no i{position:absolute;top:2px;right:4px;font-size:11px;font-style:normal}
 /* telefonda dört tuş ekrana sığsın: 2 + 2 (2026-12-22; "Sorular" ekranın dışına taşıyordu) */
 @media (max-width:720px){.gorev .sat-tus{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;min-width:0}.gorev .sat-tus>*{min-width:0;width:auto;justify-content:center}}
+
+/* 🔁 Benzer sorular (2026-12-23) */
+.btn.benzer-tus{color:var(--renk);box-shadow:inset 0 0 0 1.5px var(--renk)}
+.benzer-liste{display:grid;gap:10px;margin:18px 0}
+.benzer{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:14px;text-align:left;font-size:16px;font-weight:600;background:var(--zemin);box-shadow:inset 0 0 0 1px var(--cizgi)}
+.benzer:hover{box-shadow:inset 0 0 0 2px var(--renk)}
+.benzer b{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--renk);color:#fff}
+.benzer span{flex:1}.benzer small{font-size:13.5px;color:var(--soluk)}
+.benzer.dogru b{background:var(--yesil)}.benzer.yanlis b{background:var(--kirmizi)}
+.benzer-bos{display:grid;justify-items:center;gap:8px;text-align:center;margin:18px 0;padding:56px 20px;border:2px dashed var(--cizgi);border-radius:16px}
+.benzer-bos span{font-size:40px}.benzer-bos b{font-size:18px}

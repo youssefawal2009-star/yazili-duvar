@@ -566,11 +566,36 @@ function hocaAc(dersId, no) {
   const sorular = hocaSorulari(dersId); const i = sorular.findIndex(q => q.no === no); if (i < 0) return;
   hocaAcik = null; test = { tur: 'hoca', ders: dersId, baslik: 'Hocanın soruları', sorular, i, secim: null, dogru: 0, yanlis: [] }; testCiz();
 }
+// 🔁 Benzer sorular (Yusuf 2026-12-23): hocanın her sorusunun 3 benzeri. q.benzer = [{id,img,c,coz}]; olmayanlar boş ("hazırlanıyor") görünür
+const BENZER_SAYI = 3;
+const benzerler = q => Array.from({ length: BENZER_SAYI }, (_, i) => (q.benzer || [])[i] || { id: `${q.id}-b${i + 1}`, bos: true });
+const benzerTus = q => { if (!q.no) return ''; const c = benzerler(q).filter(b => S.soru[b.id] !== undefined).length;
+  return `<button class="btn ikinci benzer-tus" data-act="benzer">🔁 ${BENZER_SAYI} benzerini çöz${c ? ` · ${c}/${BENZER_SAYI}` : ''}</button>`; };
+function benzerListe() { if (!test || test.tur === 'benzer' || !(test.sorular[test.i] || {}).no) return; test.benzerAcik = true; testCiz(); }
+function benzerAc(i) {
+  if (!test || !test.benzerAcik) return; const q = test.sorular[test.i];
+  test = { tur: 'benzer', ders: test.ders, ust: test, baslik: `${q.no}. sorunun benzerleri`, sorular: benzerler(q), i, secim: null, dogru: 0, yanlis: [] }; testCiz();
+}
+function benzerCiz(kat) {
+  const q = test.sorular[test.i];
+  kat.innerHTML = `<div class="test" style="--renk:${renk(test.ders)}"><div class="test-ust"><b>🔁 ${q.no}. sorunun benzerleri</b><button class="kapat" data-act="testkapat" aria-label="Soruya dön">✕</button></div>
+    <div class="benzer-liste">${benzerler(q).map((b, i) => { const d = S.soru[b.id];
+      return `<button class="benzer ${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="benzerac" data-n="${i}"><b>${i + 1}</b><span>Benzer soru ${i + 1}</span><small>${b.bos ? 'Yakında' : d === true ? '✓ Doğru' : d === false ? '✕ Yanlış' : 'Çöz →'}</small></button>`; }).join('')}</div>
+    <div class="sag-tuslar"><button class="btn ileri" data-act="testkapat">← Soruya dön</button></div></div>`;
+}
+function benzerBosCiz(kat) {
+  const son = test.i + 1 >= test.sorular.length;
+  kat.innerHTML = `<div class="test" style="--renk:${renk(test.ders)}"><div class="test-ust"><b>${esc(test.baslik)}</b><span class="soluk">${test.i + 1} / ${test.sorular.length}</span><button class="kapat" data-act="testkapat" aria-label="Kapat">✕</button></div>
+    <div class="benzer-bos"><span>🛠️</span><b>Benzer soru ${test.i + 1}</b><p class="soluk">Bu soru hazırlanıyor. Soru ve çözümü burada olacak.</p></div>
+    <div class="sag-tuslar"><button class="btn ileri" data-act="ileri">${son ? 'Listeye dön →' : 'Sonraki benzer →'}</button></div></div>`;
+}
 const ETIKET = { video: '🎬 Videodan', kazanim: '📘 Kazanımdan', yusuf: '👤 Yusuf verdi' }; // sorunun kaynağı (Yusuf 2026-12-22)
 function testCiz() {
   const kat = document.getElementById('katman');
   if (!test) { kat.classList.remove('acik'); kat.innerHTML = ''; document.body.classList.remove('kilitli'); return; }
   document.body.classList.add('kilitli'); kat.classList.add('acik');
+  if (test.benzerAcik) return benzerCiz(kat);
+  if (test.i < test.sorular.length && test.sorular[test.i].bos) return benzerBosCiz(kat);
   const n = test.sorular.length;
   if (test.i >= n) {
     const oran = Math.round(100 * test.dogru / n);
@@ -594,7 +619,7 @@ function testCiz() {
         return `<button class="sik ${c}" data-act="sik" data-h="${h}" ${secildi ? 'disabled' : ''}>${h}<small>${i + 1}</small></button>`;
       }).join('')}
         ${secildi ? `<p class="sonuc ${test.secim === q.c ? 'iyi' : 'kotu'}">${test.secim === q.c ? '✓ Doğru' : `✕ Doğru cevap ${q.c}`}</p>
-        ${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>`}</div></div></div>`;
+        ${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}${benzerTus(q)}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' || test.tur === 'benzer' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}${S.soru[q.id] !== undefined ? benzerTus(q) : ''}<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>`}</div></div></div>`;
   cizimKur();
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
     .catch(() => { const r = document.getElementById('soruResim'); if (r) r.innerHTML = '<span class="soluk">Soru resmi açılamadı (internet?).</span>'; });
@@ -644,15 +669,15 @@ function kalemTus(act, r) {
 }
 function sikSec(h) {
   if (!test || test.secim !== null || test.i >= test.sorular.length) return;
-  const q = test.sorular[test.i]; test.secim = h;
+  const q = test.sorular[test.i]; if (test.benzerAcik || q.bos) return; test.secim = h;
   const ok = h === q.c; S.soru[q.id] = ok;
   if (ok) test.dogru++; else test.yanlis.push(test.i);
   aktifYap(); kaydet(); testCiz();
 }
 function ileri() {
-  if (!test || test.secim === null) return;
+  if (!test || test.benzerAcik || test.i >= test.sorular.length || (test.secim === null && !test.sorular[test.i].bos)) return;
   test.i++; test.secim = null;
-  if (test.tur === 'hoca' && test.i >= test.sorular.length) return testKapat();
+  if ((test.tur === 'hoca' || test.tur === 'benzer') && test.i >= test.sorular.length) return testKapat();
   if (test.i >= test.sorular.length) {
     const g = bugun();
     if (test.tur === 'konu') S.test[test.konu] = { d: test.dogru, t: test.sorular.length, gun: g };
@@ -662,7 +687,10 @@ function ileri() {
   }
   testCiz();
 }
-function testKapat() { const d = test && test.tur === 'hoca' ? test.ders : null; hocaAcik = null; test = null; testCiz(); ciz(); if (d) hocaListe(d); } // hocanın sorusundan çıkınca listeye dön
+function testKapat() {
+  if (test && test.tur === 'benzer') { test = test.ust; return testCiz(); } // benzer soru → benzer listesi
+  if (test && test.benzerAcik) { test.benzerAcik = false; return testCiz(); } // benzer listesi → soru
+  const d = test && test.tur === 'hoca' ? test.ders : null; hocaAcik = null; test = null; testCiz(); ciz(); if (d) hocaListe(d); } // hocanın sorusundan çıkınca listeye dön
 
 /* ---------- işaretleme ---------- */
 function aktifYap() { S.aktif[bugun()] = true; }
@@ -731,6 +759,8 @@ document.addEventListener('click', e => {
   else if (act === 'hocakapat') testKapat();
   else if (act === 'sik') sikSec(b.dataset.h);
   else if (act === 'kalem' || act === 'kalemrenk' || act === 'silgi' || act === 'kalemsil') kalemTus(act, b.dataset.r);
+  else if (act === 'benzer') benzerListe();
+  else if (act === 'benzerac') benzerAc(+b.dataset.n);
   else if (act === 'ileri') ileri();
   else if (act === 'cozum') cozumAc();
   else if (act === 'cozumkapat') cozumKapat();
@@ -761,7 +791,7 @@ document.addEventListener('keydown', e => {
   if (test) {
     if (document.querySelector('.cozum')) { if (e.key === 'Escape') cozumKapat(); return; }
     if (e.key === 'Escape') testKapat();
-    else if (test.secim === null) {
+    else if (test.secim === null && !(test.sorular[test.i] || {}).bos) {
       const n = test.i < test.sorular.length ? (test.sorular[test.i].s || 5) : 0;
       const i = '12345'.indexOf(e.key) >= 0 ? '12345'.indexOf(e.key) : 'abcde'.indexOf(e.key.toLowerCase());
       if (i >= 0 && i < n) sikSec(HARF[i]);
