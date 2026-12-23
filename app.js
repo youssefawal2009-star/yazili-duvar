@@ -155,7 +155,7 @@ function soruResmi(q) { // şifreli soru resmini çöz → geçici adres
 // Çözüm videosu (Yusuf 2026-12-22): "▶ Çözümü izle" cevaptan önce de sonra da açılır → sesli, renkli çizimli video
 function cozumAc() {
   const q = test && test.sorular[test.i]; const kutu = document.querySelector('#katman .test'); if (!q || !(q.coz || q.y) || !kutu || kutu.querySelector('.cozum')) return;
-  if (q.y) { const d = document.createElement('div'); d.className = 'cozum yazili bs';
+  if (!q.coz) { const d = document.createElement('div'); d.className = 'cozum yazili bs';
     d.innerHTML = `<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><div class="cozum-ic"><h3>📖 Çözüm</h3><ol>${q.y.map(x => `<li>${x}</li>`).join('')}</ol><p class="cozum-cevap">Cevap: ${q.c}</p></div>`; kutu.appendChild(d); return; }
   const d = document.createElement('div'); d.className = 'cozum';
   d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><span class="soluk">Çözüm yükleniyor…</span>'; kutu.appendChild(d);
@@ -176,7 +176,8 @@ async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte ol
   const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz))].filter(Boolean))];
   const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
   for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
-  const gerekli = new Set(hepsi.map(f => f.split('/').pop())); // artık kullanılmayan eski resimleri sil
+  // benzer soruların videoları topluca inmez (telefonda yer kaplamasın), izlenen kalır
+  const gerekli = new Set([...hepsi, ...D.konular.flatMap(k => k.sorular.flatMap(q => (q.benzer || []).map(b => b.coz)))].filter(Boolean).map(f => f.split('/').pop())); // artık kullanılmayan eski resimleri sil
   (await ob.keys()).forEach(r => { if (!gerekli.has(new URL(r.url).pathname.split('/').pop())) ob.delete(r); });
 }
 
