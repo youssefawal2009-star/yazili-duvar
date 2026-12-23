@@ -556,10 +556,10 @@ function hocaListe(dersId) {
   const hepsi = hocaSorulari(dersId); if (!hepsi.length) return;
   const kat = document.getElementById('katman'); document.body.classList.add('kilitli'); kat.classList.add('acik'); hocaAcik = dersId;
   const dogru = hepsi.filter(q => S.soru[q.id] === true).length; const var_ = new Set(hepsi);
-  const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}</button>`; };
+  const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}${benzerNokta(q)}</button>`; };
   kat.innerHTML = `<div class="test hoca" style="--renk:${renk(dersId)}"><div class="test-ust"><b>📋 Hocanın soruları · ${hepsi.length}</b><span class="soluk">✓ ${dogru}</span><button class="kapat" data-act="hocakapat" aria-label="Kapat">✕</button></div>
     ${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); const sv = k.sinav; return l.length ? `<h4>${esc(k.ad)}${sv && sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</h4>${sv && sv.not ? `<p class="hoca-not">${esc(sv.not)}</p>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''; }).join('')}
-    ${hepsi.some(q => q.yildiz) ? '<p class="soluk kucuk">⭐ Hoca “sorabilirim” dedi</p>' : ''}</div>`;
+    <div class="hoca-aciklama">${hepsi.some(q => q.yildiz) ? '<span>⭐ Hoca “sorabilirim” dedi</span>' : ''}<span><span class="benzer-nokta"><u class="d"></u><u class="y"></u><u></u></span> 3 benzeri: doğru, yanlış, çözülmedi</span></div></div>`;
 }
 let hocaAcik = null;
 function hocaAc(dersId, no) {
@@ -571,6 +571,8 @@ const BENZER_SAYI = 3;
 const benzerler = q => Array.from({ length: BENZER_SAYI }, (_, i) => (q.benzer || [])[i] || { id: `${q.id}-b${i + 1}`, bos: true });
 const benzerTus = q => { if (!q.no) return ''; const c = benzerler(q).filter(b => S.soru[b.id] !== undefined).length;
   return `<button class="btn ikinci benzer-tus" data-act="benzer">🔁 ${BENZER_SAYI} benzerini çöz${c ? ` · ${c}/${BENZER_SAYI}` : ''}</button>`; };
+// listede sorunun altındaki 3 nokta: yeşil doğru, kırmızı yanlış, boş çözülmedi
+const benzerNokta = q => `<span class="benzer-nokta">${benzerler(q).map(b => `<u class="${S.soru[b.id] === true ? 'd' : S.soru[b.id] === false ? 'y' : ''}"></u>`).join('')}</span>`;
 function benzerListe() { if (!test || test.tur === 'benzer' || !(test.sorular[test.i] || {}).no) return; test.benzerAcik = true; testCiz(); }
 function benzerAc(i) {
   if (!test || !test.benzerAcik) return; const q = test.sorular[test.i];

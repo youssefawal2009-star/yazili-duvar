@@ -392,3 +392,8 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .benzer.dogru b{background:var(--yesil)}.benzer.yanlis b{background:var(--kirmizi)}
 .benzer-bos{display:grid;justify-items:center;gap:8px;text-align:center;margin:18px 0;padding:56px 20px;border:2px dashed var(--cizgi);border-radius:16px}
 .benzer-bos span{font-size:40px}.benzer-bos b{font-size:18px}
+.hoca-no:has(.benzer-nokta){height:60px;display:grid;justify-items:center;align-content:center;gap:5px}
+.benzer-nokta{display:inline-flex;gap:4px;padding:3px 6px;border-radius:99px;background:var(--kart);vertical-align:middle}
+.benzer-nokta u{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #B9B4AA}
+.benzer-nokta u.d{background:var(--yesil);box-shadow:none}.benzer-nokta u.y{background:var(--kirmizi);box-shadow:none}
+.hoca-aciklama{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:16px;font-size:13px;color:var(--soluk)}
