@@ -163,8 +163,16 @@ function cozumAc() {
     if (!d.isConnected) return;
     const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.autoplay = true;
     v.src = d.dataset.u = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
-    d.querySelector('span').replaceWith(v); v.play().catch(() => {});
+    d.querySelector('span').replaceWith(v); hizTuslari(d, v); v.play().catch(() => {});
   }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Çözüm açılamadı (internet?).'; });
+}
+// Video hızı (Yusuf 2026-12-23): seçilen hız sonraki videolarda da kalır
+const HIZLAR = [1, 1.25, 1.5, 2];
+function hizTuslari(d, v) {
+  const s = document.createElement('div'); s.className = 'hiz'; d.appendChild(s);
+  const kur = h => { v.defaultPlaybackRate = v.playbackRate = h; s.innerHTML = HIZLAR.map(x => `<button data-act="hiz" data-h="${x}" class="${x === h ? 'secili' : ''}" aria-pressed="${x === h}">${String(x).replace('.', ',')}x</button>`).join(''); };
+  d.hizKur = h => { S.ayar.hiz = h; kaydet(); kur(h); };
+  kur(HIZLAR.includes(S.ayar.hiz) ? S.ayar.hiz : 1);
 }
 function cozumKapat() { const d = document.querySelector('.cozum'); if (!d) return false; if (d.dataset.u) URL.revokeObjectURL(d.dataset.u); d.remove(); return true; }
 async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte olanı atlar
@@ -173,7 +181,7 @@ async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte ol
   const var_ = new Set((await ob.keys()).map(r => new URL(r.url).pathname.split('/').pop()));
   // önce soru resimleri, sonra özet sesleri (okulda internetsiz çalsın; Yusuf 2026-12-21)
   const sesler = Object.values(D.sozel).flatMap(o => [...(o.ses || []), o.sesHepsi]);
-  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz))].filter(Boolean))];
+  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...D.konular.flatMap(k => Object.values(k.pdf || {})), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz))].filter(Boolean))];
   const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
   for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
   // benzer soruların videoları topluca inmez (telefonda yer kaplamasın), izlenen kalır
@@ -198,7 +206,6 @@ const SADECE_HOCA = { mat: 1, fiz: 1 };
 function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
 const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
-const kalanVideo = id => anaGorevler(id).filter(g => !tamam(g.id)).length;
 const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek);
 const konuBitti = k => k.gorevler.every(id => tamam(id));
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
@@ -209,13 +216,17 @@ const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
 // adım: her tik ilerletir (Video + Sorular = 2 adım, prova = 1 adım); görev sayısı ancak hepsi bitince artar
 const adimOran = id => soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
+// Matematik ve fizikte ilerleme = hocanın çözülen soruları (Yusuf 2026-12-23): video/soru tikleri durur ama sayaca işlemez. Doğru da yanlış da çözülmüş sayılır; benzerler ve "az" konu (logaritma) sayılmaz
+const sayilanSorular = id => { const az = new Set(D.konular.filter(k => k.ders === id && k.az).flatMap(k => k.sorular)); return hocaSorulari(id).filter(q => !az.has(q)); };
+const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.some(q => q.no === no && S.soru[q.id] !== undefined)); // aynı soru iki konuda olabilir
 function dersIlerleme(id) {
+  if (SADECE_HOCA[id]) { const l = sayilanSorular(id), n = l.filter(q => soruCozuldu(id, q.no)).length; return { biten: n, toplam: l.length, oran: l.length ? n / l.length : 0, birim: 'soru' }; }
   const ana = anaGorevler(id); const biten = ana.filter(x => tamam(x.id)).length;
-  return { biten, toplam: ana.length, oran: ana.reduce((s, x) => s + adimOran(x.id), 0) / ana.length };
+  return { biten, toplam: ana.length, birim: 'görev', oran: ana.reduce((s, x) => s + adimOran(x.id), 0) / ana.length };
 }
 function genelIlerleme() {
   let b = 0, t = 0;
-  SAYISAL().forEach(id => anaGorevler(id).forEach(g => { t += g.d; b += g.d * adimOran(g.id); }));
+  SAYISAL().forEach(id => { const p = SADECE_HOCA[id] ? dersIlerleme(id) : null; anaGorevler(id).forEach(g => { t += g.d; b += g.d * (p ? p.oran : adimOran(g.id)); }); }); // dersin ağırlığı aynı kalır
   return t ? b / t : 0;
 }
 
@@ -265,7 +276,7 @@ function hedefOran(g) {
 }
 function sayisalCubuk(g) {
   const oran = genelIlerleme(), h = hedefOran(g), yuzde = Math.round(100 * oran);
-  const ust = `<div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div>`, dolu = `<div class="cubuk"><i style="width:${yuzde}%"></i></div>`;
+  const ust = `<div class="gc-ust"><span>Sayısal ilerleme</span><b>%${yuzde}</b></div>`, dolu = `<div class="cubuk"><i style="width:${yuzde}%"></i></div>`;
   if (h === null) return `<div class="genel-cubuk">${ust}${dolu}</div>`;
   const hy = Math.round(100 * h), fark = Math.round((oran - h) * SAYISAL().reduce((t, id) => t + dersIlerleme(id).toplam, 0));
   const soz = oran >= 1 ? '🏆 Hepsi bitti, helal olsun!' : fark > 0 ? `🔥 <b>${fark} görev öndesin</b>, böyle devam!`
@@ -293,7 +304,7 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
     ${denemeSeridi()}
     ${siirCiz()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
-    <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = kalanVideo(id); return kutu(id, `${k ? k + ' görev kaldı' : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
+    <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = p.toplam - p.biten; return kutu(id, `${k ? `${k} ${p.birim} kaldı` : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
     <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
     ${bosMu() ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
@@ -323,7 +334,7 @@ function sayisalCiz(id) {
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
-      <p><b>${kalanVideo(id)}</b> görev kaldı · ${p.biten}/${p.toplam} bitti · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
+      <p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
       <div class="sag-tuslar">${hocaSorulari(id).length ? `<button class="btn" data-act="hoca" data-d="${id}">📋 Hocanın soruları · ${hocaSorulari(id).length}</button>` : ''}${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
       ${yanlisSorular(id).length ? `<button class="btn ikinci" data-act="yanlis" data-d="${id}">❌ Yanlışlarım · ${yanlisSorular(id).length}</button>` : ''}
@@ -561,10 +572,30 @@ function hocaListe(dersId) {
   const dogru = hepsi.filter(q => S.soru[q.id] === true).length; const var_ = new Set(hepsi);
   const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}${benzerNokta(q)}</button>`; };
   kat.innerHTML = `<div class="test hoca" style="--renk:${renk(dersId)}"><div class="test-ust"><b>📋 Hocanın soruları · ${hepsi.length}</b><span class="soluk">✓ ${dogru}</span><button class="kapat" data-act="hocakapat" aria-label="Kapat">✕</button></div>
-    ${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); const sv = k.sinav; return l.length ? `<h4>${esc(k.ad)}${sv && sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</h4>${sv && sv.not ? `<p class="hoca-not">${esc(sv.not)}</p>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''; }).join('')}
+    ${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); const sv = k.sinav; return l.length ? `<h4>${esc(k.ad)}${sv && sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</h4>${(sv && sv.not) || k.az ? `<p class="hoca-not">${esc([sv && sv.not, k.az && 'ilerlemeye sayılmaz'].filter(Boolean).join(' · '))}</p>` : ''}${k.pdf ? `<div class="hoca-pdf"><button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.length * (1 + BENZER_SAYI)} soruyu yazdır</button></div>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''; }).join('')}
     <div class="hoca-aciklama">${hepsi.some(q => q.yildiz) ? '<span>⭐ Hoca “sorabilirim” dedi</span>' : ''}<span><span class="benzer-nokta"><u class="d"></u><u class="y"></u><u></u></span> 3 benzeri: doğru, yanlış, çözülmedi</span></div></div>`;
 }
 let hocaAcik = null;
+// Konu PDF'i (Yusuf 2026-12-23): tek dokunuş → bilgisayarda yazdırma penceresi (oradan PDF de kaydedilir), telefonda paylaş ekranı (Yazdır / Dosyalar'a Kaydet)
+const DOKUNMATIK = () => matchMedia('(pointer:coarse)').matches;
+function pdfKapat() { const d = document.querySelector('.pdf-kat'); if (!d) return false; if (d.dataset.u) { const u = d.dataset.u; setTimeout(() => URL.revokeObjectURL(u), 60000); } d.remove(); return true; }
+function konuPdf(id, tur) {
+  const k = D.konu[id], kutu = document.querySelector('#katman .hoca'); if (!k || !k.pdf || !k.pdf[tur] || !kutu) return; pdfKapat();
+  const ad = `${k.ad} - ${tur === 'not' ? 'önemli notlar' : 'sorular'}.pdf`;
+  const d = document.createElement('div'); d.className = 'pdf-kat'; d.innerHTML = `<div class="pdf-kutu" role="dialog" aria-label="${esc(ad)}"><button class="kapat" data-act="pdfkapat" aria-label="Kapat">✕</button><b>${tur === 'not' ? '📌 Önemli notlar' : '🖨️ Sorular'}</b><p>${esc(k.ad)}</p><span class="soluk">PDF hazırlanıyor…</span></div>`; kutu.appendChild(d);
+  soruBayt(k.pdf[tur], 60000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
+    if (!d.isConnected) return;
+    const dosya = new File([b], ad, { type: 'application/pdf' }), u = d.dataset.u = URL.createObjectURL(dosya);
+    const paylas = DOKUNMATIK() && navigator.canShare && navigator.canShare({ files: [dosya] });
+    d.querySelector('span').outerHTML = `<div class="sag-tuslar"><button class="btn" data-act="pdfyazdir">${paylas ? '📤 Yazdır ya da kaydet' : '🖨️ Yazdır'}</button><a class="btn ikinci" href="${u}" download="${esc(ad)}">⬇️ PDF indir</a></div>`;
+    d.yazdir = () => {
+      if (paylas) return navigator.share({ files: [dosya] }).catch(() => {}); // vazgeçilirse tuşlar ekranda kalır
+      let f = d.querySelector('iframe'); if (f) { f.contentWindow.focus(); f.contentWindow.print(); return; }
+      f = document.createElement('iframe'); f.title = ad; f.onload = () => setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { bildir('Yazdırma açılamadı, “PDF indir”e bas'); } }, 300); f.src = u; d.appendChild(f);
+    };
+    d.yazdir();
+  }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'PDF açılamadı (internet?).'; });
+}
 function hocaAc(dersId, no) {
   const sorular = hocaSorulari(dersId); const i = sorular.findIndex(q => q.no === no); if (i < 0) return;
   hocaAcik = null; test = { tur: 'hoca', ders: dersId, baslik: 'Hocanın soruları', sorular, i, secim: null, dogru: 0, yanlis: [] }; testCiz();
@@ -764,6 +795,10 @@ document.addEventListener('click', e => {
   else if (act === 'hoca') hocaListe(b.dataset.d);
   else if (act === 'hocasoru') hocaAc(b.dataset.d, +b.dataset.n);
   else if (act === 'hocakapat') testKapat();
+  else if (act === 'konupdf') konuPdf(b.dataset.k, b.dataset.t);
+  else if (act === 'pdfyazdir') b.closest('.pdf-kat').yazdir();
+  else if (act === 'pdfkapat') pdfKapat();
+  else if (act === 'hiz') b.closest('.cozum').hizKur(+b.dataset.h);
   else if (act === 'sik') sikSec(b.dataset.h);
   else if (act === 'kalem' || act === 'kalemrenk' || act === 'silgi' || act === 'kalemsil') kalemTus(act, b.dataset.r);
   else if (act === 'benzer') benzerListe();
@@ -794,7 +829,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   if (!D || e.target.tagName === 'INPUT') return;
-  if (hocaAcik && !test) { if (e.key === 'Escape') testKapat(); return; }
+  if (hocaAcik && !test) { if (e.key === 'Escape' && !pdfKapat()) testKapat(); return; }
   if (test) {
     if (document.querySelector('.cozum')) { if (e.key === 'Escape') cozumKapat(); return; }
     if (e.key === 'Escape') testKapat();

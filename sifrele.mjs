@@ -70,9 +70,12 @@ for (const d of ['edebiyat', 'din', 'inkilap']) {
     yazilan.add(x[0]); veri[d].ses[i] = `s/${x[0]}`; ses++; }
   veri[d].sesHepsi = veri[d].ses.pop();
 }
+// konu PDF'leri (Yusuf 2026-12-23): kaynak/pdf/uret.mjs → <konu>-not.pdf, <konu>-soru.pdf
+let pdf = 0;
+for (const k of veri.sorular.konular) for (const t of ['not', 'soru']) { const kf = `./kaynak/pdf/${k.id}-${t}.pdf`; if (existsSync(yol(kf))) { (k.pdf = k.pdf || {})[t] = await dosyaSifrele(kf, readFileSync(yol(kf))); pdf++; } }
 for (const f of readdirSync(yol('./s/'))) if (f.endsWith('.bin') && !yazilan.has(f)) unlinkSync(yol(`./s/${f}`)); // artık kullanılmayanlar
 
 const iv = crypto.getRandomValues(new Uint8Array(12));
 const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, anahtar, new TextEncoder().encode(JSON.stringify(veri)));
 writeFileSync(yol('./veri.json'), JSON.stringify({ v: 1, it: IT, salt: b64(tuz), iv: b64(iv), ct: b64(new Uint8Array(ct)) }));
-console.log('veri.json hazır:', Math.round(ct.byteLength / 1024), 'KB şifreli ·', resim, 'soru resmi ·', cozum, 'çözümlü soru ·', ses, 'ses ·', benzerSay, 'benzer soru ·', benzerCoz, 'benzer videosu');
+console.log('veri.json hazır:', Math.round(ct.byteLength / 1024), 'KB şifreli ·', resim, 'soru resmi ·', cozum, 'çözümlü soru ·', ses, 'ses ·', benzerSay, 'benzer soru ·', benzerCoz, 'benzer videosu ·', pdf, 'konu PDF');
