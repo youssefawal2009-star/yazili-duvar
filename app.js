@@ -186,7 +186,10 @@ const dersAdi = id => (D.ders[id] || D.sozel[id] || {}).ad || id;
 const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: 'İnkılap' })[id] || dersAdi(id);
 const dersEmoji = id => (D.ders[id] || D.sozel[id] || {}).emoji || '';
 const renk = id => `var(--r-${id})`;
-const anaGorevler = id => D.ders[id].gorevler; // hepsi sayılır: soru çözümü videoları ve provalar dahil (Yusuf 2026-12-16)
+// hepsi sayılır (soru çözümü videoları ve provalar dahil, Yusuf 2026-12-16); tek istisna sorular.json'da "az": true olan konu (logaritma: 6 video, 1 soru; Yusuf 2026-12-23)
+const azKonu = id => !!(D.konu[D.gk[id]] || {}).az;
+const anaGorevler = id => D.ders[id].gorevler.filter(g => !azKonu(g.id));
+let azAcik = {}; // bulanık konu dokununca açılır
 // Matematik ve fizikte SADECE Yusuf'un verdiği sorular (2026-12-22): soru bağlanmamış videoda soru düğmesi/tiki yok
 const SADECE_HOCA = { mat: 1, fiz: 1 };
 function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
@@ -250,6 +253,23 @@ function siirCiz() { // iki şiir yan yana: biri sağda biri solda, küçük kut
   const beyit = b => `<div class="beyit"><span>${b[0]}</span><span>${b[1]}</span></div>`;
   return `<section class="siirler" dir="rtl" lang="ar">${SIIRLER.map(s => `<div class="siir">${s.map(beyit).join('')}<div class="siir-imza">— الإمام الشافعي</div></div>`).join('')}</section>`;
 }
+// "Burada olmalısın" işareti (Yusuf 2026-12-23): hiç video bitmemiş gibi 23 Aralık'ta 0'dan başlar, ilk sayısal sınavdan 2 gün önce %100 olur; her gün ilerler
+const HEDEF_BAS = '2026-12-23', HEDEF_PAY = 2;
+function hedefOran(g) {
+  const ilk = SAYISAL().map(id => S.ayar.sinav[id]).filter(Boolean).sort()[0]; if (!ilk || g > ilk) return null; // sınav başladıysa işaret kalkar
+  const n = gunFarki(HEDEF_BAS, gunEkle(ilk, -HEDEF_PAY)) + 1;
+  return n < 1 ? 1 : Math.min(1, Math.max(0, (gunFarki(HEDEF_BAS, g) + 1) / n));
+}
+function sayisalCubuk(g) {
+  const oran = genelIlerleme(), h = hedefOran(g), yuzde = Math.round(100 * oran);
+  const ust = `<div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div>`, dolu = `<div class="cubuk"><i style="width:${yuzde}%"></i></div>`;
+  if (h === null) return `<div class="genel-cubuk">${ust}${dolu}</div>`;
+  const hy = Math.round(100 * h), fark = Math.round((oran - h) * SAYISAL().reduce((t, id) => t + dersIlerleme(id).toplam, 0));
+  const soz = oran >= 1 ? '🏆 Hepsi bitti, helal olsun!' : fark > 0 ? `🔥 <b>${fark} görev öndesin</b>, böyle devam!`
+    : fark < 0 ? `💪 Çizgiye <b>${-fark} görev</b> kaldı, yetişirsin!` : '🎯 <b>Tam olman gereken yerdesin!</b>';
+  return `<div class="genel-cubuk hedefli ${oran >= h ? 'onde' : 'geride'}">${ust}<div class="hedef-yol">${dolu}<span class="hedef-cizgi" style="left:${hy}%"></span></div>
+      <div class="hedef-ad" style="--h:${h}"><span>📍 Bugün burada olmalısın · %${hy}</span></div><div class="hedef-soz">${soz}</div></div>`;
+}
 function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
   for (const x of Object.values(S.ayar.sinav)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
@@ -262,11 +282,10 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const kutu = (id, alt, oran) => `<button class="genel-kutu" data-act="git" data-g="${id}" style="--renk:${renk(id)}">
       <span class="emo">${dersEmoji(id)}</span><span class="ad">${esc(kisaAd(id))}<small>${alt}</small></span>
       ${gunRozet(id)}<span class="mini"><i style="width:${100 * oran}%"></i></span></button>`;
-  const yuzde = Math.round(100 * genelIlerleme());
   return `<section class="yolum-bas">
       <h1>Yolum</h1>
       ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
-      <div class="genel-cubuk"><div class="gc-ust"><span>Sayısal videolar</span><b>%${yuzde}</b></div><div class="cubuk"><i style="width:${yuzde}%"></i></div></div>
+      ${sayisalCubuk(g)}
     </section>
     ${denemeSeridi()}
     ${siirCiz()}
@@ -293,6 +312,9 @@ function sayisalCiz(id) {
     // Sınavda bu konudan kaç soru geliyor (Yusuf 2026-12-21): başlığın altında
     const sv = k && k.sinav;
     const sinav = sv ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}${sv.not ? ` · ${esc(sv.not)}` : ''}</p>` : '';
+    if (k && k.az) return `<div class="konu az ${azAcik[k.id] ? 'acik' : ''}" style="--renk:${renk(id)}"><div class="konu-bas" data-act="azac" data-k="${k.id}"><div><h3>${esc(baslik)}</h3>${sinav}
+      <p class="az-not">Çok önemli değil: ${ids.length} video, ilerlemeye sayılmaz · ${azAcik[k.id] ? 'kapatmak' : 'açmak'} için dokun</p></div>${azAcik[k.id] ? sag : ''}</div>
+      <div class="az-ic" ${azAcik[k.id] ? '' : `data-act="azac" data-k="${k.id}"`}><div class="az-satirlar" ${azAcik[k.id] ? '' : 'inert'}>${ids.map(x => gorevSatiri(x, true)).join('')}</div></div></div>`;
     return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
@@ -703,6 +725,7 @@ document.addEventListener('click', e => {
     kaydet(); ciz(); }
   else if (act === 'deneme') denemeAc(b.dataset.d);
   else if (act === 'yanlis') yanlisAc(b.dataset.d);
+  else if (act === 'azac') { azAcik[b.dataset.k] = !azAcik[b.dataset.k]; ciz(); }
   else if (act === 'hoca') hocaListe(b.dataset.d);
   else if (act === 'hocasoru') hocaAc(b.dataset.d, +b.dataset.n);
   else if (act === 'hocakapat') testKapat();
