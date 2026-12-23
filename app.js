@@ -154,7 +154,9 @@ function soruResmi(q) { // şifreli soru resmini çöz → geçici adres
 }
 // Çözüm videosu (Yusuf 2026-12-22): "▶ Çözümü izle" cevaptan önce de sonra da açılır → sesli, renkli çizimli video
 function cozumAc() {
-  const q = test && test.sorular[test.i]; const kutu = document.querySelector('#katman .test'); if (!q || !q.coz || !kutu || kutu.querySelector('.cozum')) return;
+  const q = test && test.sorular[test.i]; const kutu = document.querySelector('#katman .test'); if (!q || !(q.coz || q.y) || !kutu || kutu.querySelector('.cozum')) return;
+  if (q.y) { const d = document.createElement('div'); d.className = 'cozum yazili bs';
+    d.innerHTML = `<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><div class="cozum-ic"><h3>📖 Çözüm</h3><ol>${q.y.map(x => `<li>${x}</li>`).join('')}</ol><p class="cozum-cevap">Cevap: ${q.c}</p></div>`; kutu.appendChild(d); return; }
   const d = document.createElement('div'); d.className = 'cozum';
   d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><span class="soluk">Çözüm yükleniyor…</span>'; kutu.appendChild(d);
   soruBayt(q.coz, 90000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
@@ -568,11 +570,12 @@ function hocaAc(dersId, no) {
 }
 // 🔁 Benzer sorular (Yusuf 2026-12-23): hocanın her sorusunun 3 benzeri. q.benzer = [{id,img,c,coz}]; olmayanlar boş ("hazırlanıyor") görünür
 const BENZER_SAYI = 3;
-const benzerler = q => Array.from({ length: BENZER_SAYI }, (_, i) => (q.benzer || [])[i] || { id: `${q.id}-b${i + 1}`, bos: true });
+const benzerler = q => Array.from({ length: BENZER_SAYI }, (_, i) => ((q.benzer || [])[i] && { et: 'benzer', ...q.benzer[i] }) || { id: `${q.id}-b${i + 1}`, bos: true });
 const benzerTus = q => { if (!q.no) return ''; const c = benzerler(q).filter(b => S.soru[b.id] !== undefined).length;
   return `<button class="btn ikinci benzer-tus" data-act="benzer">🔁 ${BENZER_SAYI} benzerini çöz${c ? ` · ${c}/${BENZER_SAYI}` : ''}</button>`; };
 // listede sorunun altındaki 3 nokta: yeşil doğru, kırmızı yanlış, boş çözülmedi
 const benzerNokta = q => `<span class="benzer-nokta">${benzerler(q).map(b => `<u class="${S.soru[b.id] === true ? 'd' : S.soru[b.id] === false ? 'y' : ''}"></u>`).join('')}</span>`;
+const cozumTus = q => q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : q.y ? '<button class="btn ikinci" data-act="cozum">📖 Çözümü gör</button>' : '';
 function benzerListe() { if (!test || test.tur === 'benzer' || !(test.sorular[test.i] || {}).no) return; test.benzerAcik = true; testCiz(); }
 function benzerAc(i) {
   if (!test || !test.benzerAcik) return; const q = test.sorular[test.i];
@@ -591,7 +594,7 @@ function benzerBosCiz(kat) {
     <div class="benzer-bos"><span>🛠️</span><b>Benzer soru ${test.i + 1}</b><p class="soluk">Bu soru hazırlanıyor. Soru ve çözümü burada olacak.</p></div>
     <div class="sag-tuslar"><button class="btn ileri" data-act="ileri">${son ? 'Listeye dön →' : 'Sonraki benzer →'}</button></div></div>`;
 }
-const ETIKET = { video: '🎬 Videodan', kazanim: '📘 Kazanımdan', yusuf: '👤 Yusuf verdi' }; // sorunun kaynağı (Yusuf 2026-12-22)
+const ETIKET = { benzer: '🔁 Benzer soru', video: '🎬 Videodan', kazanim: '📘 Kazanımdan', yusuf: '👤 Yusuf verdi' }; // sorunun kaynağı (Yusuf 2026-12-22)
 function testCiz() {
   const kat = document.getElementById('katman');
   if (!test) { kat.classList.remove('acik'); kat.innerHTML = ''; document.body.classList.remove('kilitli'); return; }
@@ -621,8 +624,9 @@ function testCiz() {
         return `<button class="sik ${c}" data-act="sik" data-h="${h}" ${secildi ? 'disabled' : ''}>${h}<small>${i + 1}</small></button>`;
       }).join('')}
         ${secildi ? `<p class="sonuc ${test.secim === q.c ? 'iyi' : 'kotu'}">${test.secim === q.c ? '✓ Doğru' : `✕ Doğru cevap ${q.c}`}</p>
-        ${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}${benzerTus(q)}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' || test.tur === 'benzer' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${q.coz ? '<button class="btn ikinci" data-act="cozum">▶ Çözümü izle</button>' : ''}${S.soru[q.id] !== undefined ? benzerTus(q) : ''}<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>`}</div></div></div>`;
+        ${cozumTus(q)}${benzerTus(q)}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' || test.tur === 'benzer' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${cozumTus(q)}${S.soru[q.id] !== undefined ? benzerTus(q) : ''}<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>`}</div></div></div>`;
   cizimKur();
+  if (q.h) { const r = document.getElementById('soruResim'); r.className = 'bs'; r.innerHTML = q.h; return; } // benzer soru: resim değil yazı
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
     .catch(() => { const r = document.getElementById('soruResim'); if (r) r.innerHTML = '<span class="soluk">Soru resmi açılamadı (internet?).</span>'; });
 }
