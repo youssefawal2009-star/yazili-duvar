@@ -374,7 +374,6 @@ function sayisalCiz(id) {
       <p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
       <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
       <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
-      ${yanlisSorular(id).length ? `<button class="btn ikinci" data-act="yanlis" data-d="${id}">❌ Yanlışlarım · ${yanlisSorular(id).length}</button>` : ''}
       ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div></section>
     ${denemeler ? `<p>${denemeler}</p>` : ''}
     ${SADECE_HOCA[id] && hocaSorulari(id).length ? `${hocaKonular(id)}${videoBolum(id, videolar)}` : videolar}`;
@@ -600,13 +599,6 @@ function denemeAc(dersId) {
   test = { tur: 'deneme', ders: dersId, konular: dn.biten.map(k => k.id), baslik: `${dersAdi(dersId)} ara denemesi`, sorular: karistir(sec), i: 0, secim: null, dogru: 0, yanlis: [] };
   testCiz();
 }
-// Yanlışlarım (Yusuf 2026-12-17): bu dersin son cevabı yanlış olan bütün soruları; doğru çözülen listeden çıkar
-const yanlisSorular = dersId => D.konular.filter(k => k.ders === dersId).flatMap(k => k.sorular).filter(q => !q.az && S.soru[q.id] === false);
-function yanlisAc(dersId) {
-  const sorular = yanlisSorular(dersId); if (!sorular.length) return;
-  test = { tur: 'yanlis', ders: dersId, baslik: `${dersAdi(dersId)} · Yanlışlarım`, sorular, i: 0, secim: null, dogru: 0, yanlis: [] };
-  testCiz();
-}
 // 📋 Hocanın soruları: matematik ve fizik sayfasında konu konu, videoların önünde (Yusuf 2026-12-24)
 const hocaSorulari = dersId => { const g = new Set(); return D.konular.filter(k => k.ders === dersId).flatMap(k => k.sorular).filter(q => q.no && !g.has(q.no) && g.add(q.no)).sort((a, b) => a.no - b.no); };
 function hocaKonular(dersId) {
@@ -682,7 +674,6 @@ function testCiz() {
       <div class="test-son"><div class="buyuk-sayi">${test.dogru}<span>/${n}</span></div>
         <p>${oran >= 80 ? '🎉 Harika! Bu konu sende.' : oran >= 50 ? '👍 İyi gidiyor. Yanlışlarının videosunu bir daha izle.' : '💪 Bu konuya bir tur daha lazım. Videoyu 1x hızda tekrar izle.'}</p>
         ${test.yanlis.length ? `<p class="soluk">Yanlış: ${test.yanlis.map(i => `${i + 1}. soru`).join(', ')}</p>` : ''}
-        ${test.tur === 'yanlis' ? `<p class="soluk">${test.dogru ? `Doğru çözdüğün ${test.dogru} soru listeden çıktı. ` : ''}${test.yanlis.length ? `${test.yanlis.length} soru listede kaldı.` : 'Listede soru kalmadı 🎉'}</p>` : ''}
         <div class="sag-tuslar">${test.tur === 'video' && konuBitti(D.konu[test.konu]) && !S.test[test.konu] ? `<button class="btn ikinci" data-act="testkapat">Kapat</button><button class="btn" data-act="test" data-k="${test.konu}">Konu testine geç · ${konuTesti(D.konu[test.konu]).length} soru</button>` : '<button class="btn" data-act="testkapat">Kapat</button>'}</div></div></div>`;
     return;
   }
@@ -838,7 +829,6 @@ document.addEventListener('click', e => {
     else S.video[id] = { d: 0, t: 0, gun: bugun(), elle: true };
     kaydet(); ciz(); }
   else if (act === 'deneme') denemeAc(b.dataset.d);
-  else if (act === 'yanlis') yanlisAc(b.dataset.d);
   else if (act === 'azac') { azAcik[b.dataset.k] = !azAcik[b.dataset.k]; ciz(); }
   else if (act === 'videoac') { videoAcik[b.dataset.d] = !videoAcik[b.dataset.d]; ciz(); }
   else if (act === 'hocasoru') hocaAc(b.dataset.d, +b.dataset.n);
