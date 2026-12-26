@@ -258,7 +258,7 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
   return `<div class="gorev ${tamam(id) ? 'bitti' : ''} ${g.yedek ? 'yedek' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${aralik(g)}${g.d} dk${sor ? (l => { const { d, y } = soruSay(l); return ` · ${l.length} soru${d + y ? ` (${d + y} çözüldü)` : ''}`; })(videoSorulari(id)) : ''}${SADECE_HOCA[g.ders] || g.yedek ? '' : ` · <b>${gorevSay(id)}&nbsp;görev</b>`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
+      <div class="ga">${SADECE_HOCA[g.ders] ? '' : aralik(g)}${g.d} dk${sor ? (l => { const { d, y } = soruSay(l); return ` · ${l.length} soru${d + y ? ` (${d + y} çözüldü)` : ''}`; })(videoSorulari(id)) : ''}${SADECE_HOCA[g.ders] || g.yedek ? '' : ` · <b>${gorevSay(id)}&nbsp;görev</b>`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
     <div class="sat-tus">
       ${g.yedek ? '' : tik('gorev', b, SADECE_HOCA[g.ders] ? 'İzledim' : 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
       ${g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
