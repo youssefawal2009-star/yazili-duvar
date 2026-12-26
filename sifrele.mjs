@@ -39,7 +39,7 @@ const benzer = existsSync(yol('./kaynak/benzer.json')) ? oku('benzer') : {}; let
 for (const b of Object.values(benzer).flat()) { const cz = `./kaynak/cozum/benzer-video/${b.id}.mp4`; if (existsSync(yol(cz))) { b.coz = await dosyaSifrele(cz, readFileSync(yol(cz))); benzerCoz++; } }
 for (const k of veri.sorular.konular) for (const q of k.sorular || []) if (q.no && benzer[`${k.ders}-${q.no}`]) { q.benzer = benzer[`${k.ders}-${q.no}`]; benzerSay += q.benzer.length; }
 for (const k of veri.sorular.konular) for (const q of k.sorular || []) {
-  if (!q.img) continue;
+  if (!q.img) { const cz = `./kaynak/cozum/video/${q.id}.mp4`; if (q.h && existsSync(yol(cz))) { q.coz = await dosyaSifrele(cz, readFileSync(yol(cz))); cozum++; } continue; } // yazılı soru (kimya temelleri)
   q.et = q.et || (q.img.startsWith('fiz-cap') ? 'yusuf' : 'kazanim');
   const cz = `./kaynak/cozum/video/${q.img.replace(/\.[a-z]+$/i, '')}.mp4`;
   if (existsSync(yol(cz))) { q.coz = await dosyaSifrele(cz, readFileSync(yol(cz))); cozum++; }

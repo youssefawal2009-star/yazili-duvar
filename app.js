@@ -215,8 +215,7 @@ let azAcik = {}; // bulanık konu dokununca açılır
 const SADECE_HOCA = { mat: 1, fiz: 1 };
 function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && !D.gh[id].yedek && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
-// g.soru = sadece soru satırı (videosu ortak: kimya tek video, Yusuf 2026-12-26); konuya bağlı olmayan görev = sadece video
-const tamam = id => (D.gh[id].soru || !!S.bitti[id]) && (!soruluVideo(id) || !!S.video[id]);
+const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
 const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek && !D.gh[id].yedek);
 const konuBitti = k => k.gorevler.every(id => D.gh[id].yedek || tamam(id));
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
@@ -226,7 +225,7 @@ const TIK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
 // adım: her tik ilerletir (Video + Sorular = 2 adım, prova = 1 adım); görev sayısı ancak hepsi bitince artar
-const adimOran = id => D.gh[id].soru ? (S.video[id] ? 1 : 0) : soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
+const adimOran = id => soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
 // Matematik ve fizikte ilerleme = hocanın çözülen soruları (Yusuf 2026-12-23): video/soru tikleri durur ama sayaca işlemez. Doğru da yanlış da çözülmüş sayılır; benzerler ve "az": true sorular (logaritmada 8 ve 28 dışındakiler; Yusuf 2026-12-26) sayılmaz
 const sayilanSorular = id => hocaSorulari(id).filter(q => !q.az);
 const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.some(q => q.no === no && S.soru[q.id] !== undefined)); // aynı soru iki konuda olabilir
@@ -256,10 +255,10 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
   return `<div class="gorev ${tamam(id) ? 'bitti' : ''} ${g.yedek ? 'yedek' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${aralik(g)}${g.soru ? `${videoSorulari(id).length} soru` : `${g.d} dk`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
+      <div class="ga">${aralik(g)}${g.d} dk${g.hepsi && sor ? ` · ${videoSorulari(id).length} soru` : ''}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
     <div class="sat-tus">
-      ${g.yedek || g.soru ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
-      ${g.soru ? '' : g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
+      ${g.yedek ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
+      ${g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
     </div></div>`;
 }
 
@@ -365,8 +364,7 @@ function sayisalCiz(id) {
     return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
-  const tek = d.gorevler.filter(g => !D.gk[g.id]).map(g => g.id); // hiçbir konuya bağlı olmayan ortak videolar en üstte (kimya)
-  const videolar = (tek.length ? blok('🎬 Önce izle', tek, null) : '') + konular.map(k => blok(k.ad, k.gorevler, k)).join('');
+  const videolar = konular.map(k => blok(k.ad, k.gorevler, k)).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
       <p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
@@ -555,7 +553,7 @@ function videoSorulari(id) {
   const k = D.konu[D.gk[id]];
   // Hocanın PDF'i (Yusuf 2026-12-21): sorular videonun içeriğine göre elle eşleştirildi (q.v = video kimlikleri)
   const esli = k.sorular.filter(q => q.v && q.v.includes(id));
-  if (D.gh[id].soru) return esli;
+  if (D.gh[id].hepsi) return esli; // kimya: çok konulu tek video, bağlı soruların hepsi (Yusuf 2026-12-26)
   if (esli.length <= VIDEO_ESLI_EN_COK && (esli.length || SADECE_HOCA[k.ders])) return esli;
   // Kimya (2026-12-22): havuz büyükse alt konulardan (q.a) sırayla 1'er soru; önce çözülmemiş, sonra yanlış olanlar
   if (esli.length) {
@@ -579,6 +577,10 @@ function videoSorulari(id) {
 function videoTestAc(id) {
   const k = D.konu[D.gk[id]]; if (!soruluVideo(id)) return;
   test = { tur: 'video', ders: k.ders, konu: k.id, video: id, baslik: `${D.gh[id].b} · ${videoSorulari(id).length} soru`, sorular: videoSorulari(id), i: 0, secim: null, dogru: 0, yanlis: [] };
+  if (D.gh[id].hepsi) { // uzun test yarıda kalırsa ilk çözülmemiş sorudan devam eder
+    const j = test.sorular.findIndex(q => S.soru[q.id] === undefined);
+    if (j > 0) { test.i = j; test.sorular.slice(0, j).forEach((q, n) => S.soru[q.id] ? test.dogru++ : test.yanlis.push(n)); bildir(`Kaldığın yerden devam: ${j + 1}. soru`); }
+  }
   testCiz();
 }
 function testAc(konuId) {
@@ -663,7 +665,7 @@ function benzerBosCiz(kat) {
     <div class="benzer-bos"><span>🛠️</span><b>Benzer soru ${test.i + 1}</b><p class="soluk">Bu soru hazırlanıyor. Soru ve çözümü burada olacak.</p></div>
     <div class="sag-tuslar"><button class="btn ileri" data-act="ileri">${son ? 'Listeye dön →' : 'Sonraki benzer →'}</button></div></div>`;
 }
-const ETIKET = { benzer: '🔁 Benzer soru', video: '🎬 Videodan', kazanim: '📘 Kazanımdan', yusuf: '👤 Yusuf verdi' }; // sorunun kaynağı (Yusuf 2026-12-22)
+const ETIKET = { benzer: '🔁 Benzer soru', video: '🎬 Videodan', kazanim: '📘 Kazanımdan', yusuf: '👤 Yusuf verdi', temel: '🧱 Temel soru' }; // sorunun kaynağı (Yusuf 2026-12-22)
 function testCiz() {
   const kat = document.getElementById('katman');
   if (!test) { kat.classList.remove('acik'); kat.innerHTML = ''; document.body.classList.remove('kilitli'); return; }
@@ -686,7 +688,7 @@ function testCiz() {
   kat.innerHTML = `<div class="test" style="--renk:${renk(test.ders)}">
     <div class="test-ust"><b>${esc(test.baslik)}</b><div class="kalem-arac">${kalemArac()}</div><span class="soluk">${test.i + 1} / ${n} · ✓ ${test.dogru}</span><button class="kapat" data-act="testkapat" aria-label="Kapat">✕</button></div>
     <div class="cubuk"><i style="width:${100 * test.i / n}%"></i></div>
-    <div class="soru-alan"><div class="soru-sol">${ETIKET[q.et] ? `<span class="soru-etiket ${q.et}">${ETIKET[q.et]}</span>` : ''}${q.yildiz ? '<span class="soru-etiket yildiz">⭐ Hoca sorabilir</span>' : ''}<div class="soru-resim" id="soruResim"><span class="soluk">Soru yükleniyor…</span></div>${q.k ? `<p class="kaynak">${esc(q.k)}</p>` : ''}<canvas class="cizim"></canvas></div>
+    <div class="soru-alan"><div class="soru-sol">${ETIKET[q.et] ? `<span class="soru-etiket ${q.et}">${ETIKET[q.et]}</span>` : ''}${q.kb ? `<span class="soru-etiket konu-et">${esc(q.kb)}</span>` : ''}${q.yildiz ? '<span class="soru-etiket yildiz">⭐ Hoca sorabilir</span>' : ''}<div class="soru-resim" id="soruResim"><span class="soluk">Soru yükleniyor…</span></div>${q.k ? `<p class="kaynak">${esc(q.k)}</p>` : ''}<canvas class="cizim"></canvas></div>
       <div class="siklar">${sik.map((h, i) => {
         let c = '';
         if (secildi) { if (h === q.c) c = 'dogru'; else if (h === test.secim) c = 'yanlis'; else c = 'pasif'; }
