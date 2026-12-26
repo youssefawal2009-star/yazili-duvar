@@ -274,15 +274,35 @@ function hedefOran(g) {
   const n = gunFarki(HEDEF_BAS, gunEkle(ilk, -HEDEF_PAY)) + 1;
   return n < 1 ? 1 : Math.min(1, Math.max(0, (gunFarki(HEDEF_BAS, g) + 1) / n));
 }
+// Bugünden son güne yol (Yusuf 2026-12-26): her günün işareti nerede, oraya varmak için kaç görev kaldı.
+// Son günün sayısı = ders kutularındaki kalanların toplamı; aradaki günler ilerleme yüzdesine göre paylaştırılır
+function kalanGorev(h, oran) {
+  if (oran >= h - 1e-9) return 0;
+  const kalan = SAYISAL().reduce((t, id) => { const p = dersIlerleme(id); return t + p.toplam - p.biten; }, 0);
+  return Math.max(1, Math.ceil(kalan * (h - oran) / (1 - oran) - 1e-9));
+}
+function hedefGunler(g) {
+  const l = [];
+  for (let x = g, h; (h = hedefOran(x)) !== null && l.length < 60; x = gunEkle(x, 1)) { l.push({ g: x, h }); if (h >= 1) break; }
+  return l;
+}
+function hedefYolu(g, oran) {
+  const l = hedefGunler(g); if (l.length < 2) return '';
+  const sira = l.findIndex(x => oran < x.h - 1e-9);
+  return `<div class="hedef-gunler">${l.map((x, i) => { const n = kalanGorev(x.h, oran); const t = new Date(x.g + 'T12:00:00');
+    const ad = i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : t.toLocaleDateString('tr-TR', { weekday: 'long' });
+    return `<div class="hg ${n ? '' : 'gecti'} ${i === sira ? 'sira' : ''}"><b>${ad}</b><small>${t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} · %${Math.round(100 * x.h)}</small><span>${n ? `<strong>${n}</strong> görev` : '✓ geçtin'}</span></div>`; }).join('')}</div>`;
+}
 function sayisalCubuk(g) {
   const oran = genelIlerleme(), h = hedefOran(g), yuzde = Math.round(100 * oran);
   const ust = `<div class="gc-ust"><span>Sayısal ilerleme</span><b>%${yuzde}</b></div>`, dolu = `<div class="cubuk"><i style="width:${yuzde}%"></i></div>`;
   if (h === null) return `<div class="genel-cubuk">${ust}${dolu}</div>`;
-  const hy = Math.round(100 * h), fark = Math.round((oran - h) * SAYISAL().reduce((t, id) => t + dersIlerleme(id).toplam, 0));
+  const hy = Math.round(100 * h), fark = oran < h ? -kalanGorev(h, oran) : Math.round((oran - h) * SAYISAL().reduce((t, id) => t + dersIlerleme(id).toplam, 0));
+  const noktalar = hedefGunler(g).slice(1).map(x => `<span class="hedef-nokta ${oran >= x.h - 1e-9 ? 'gecti' : ''}" style="left:${100 * x.h}%"></span>`).join('');
   const soz = oran >= 1 ? '🏆 Hepsi bitti, helal olsun!' : fark > 0 ? `🔥 <b>${fark} görev öndesin</b>, böyle devam!`
     : fark < 0 ? `💪 Çizgiye <b>${-fark} görev</b> kaldı, yetişirsin!` : '🎯 <b>Tam olman gereken yerdesin!</b>';
-  return `<div class="genel-cubuk hedefli ${oran >= h ? 'onde' : 'geride'}">${ust}<div class="hedef-yol">${dolu}<span class="hedef-cizgi" style="left:${hy}%"></span></div>
-      <div class="hedef-ad" style="--h:${h}"><span>📍 Bugün burada olmalısın · %${hy}</span></div><div class="hedef-soz">${soz}</div></div>`;
+  return `<div class="genel-cubuk hedefli ${oran >= h ? 'onde' : 'geride'}">${ust}<div class="hedef-yol">${dolu}${noktalar}<span class="hedef-cizgi" style="left:${hy}%"></span></div>
+      <div class="hedef-ad" style="--h:${h}"><span>📍 Bugün burada olmalısın · %${hy}</span></div><div class="hedef-soz">${soz}</div>${hedefYolu(g, oran)}</div>`;
 }
 function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;

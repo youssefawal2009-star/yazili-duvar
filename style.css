@@ -310,6 +310,15 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .hedef-ad{display:flex;margin-top:10px;font-size:13px;font-weight:700;color:#C2410C}
 .hedef-ad span{white-space:nowrap;position:relative;left:calc(var(--h)*100%);transform:translateX(calc(var(--h)*-100%))}
 .hedef-soz{margin-top:6px;font-size:15px}
+/* Diğer günler + o güne kaç görev kaldı (2026-12-26) */
+.hedef-nokta{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--kart);border:2px solid #F97316}
+.hedef-nokta.gecti{background:var(--yesil);border-color:var(--kart)}
+.hedef-gunler{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px;margin-top:14px}
+.hg{display:flex;flex-direction:column;gap:2px;padding:10px 2px;border-radius:12px;background:var(--zemin);border:2px solid transparent;text-align:center;font-size:14px}
+.hg small{font-size:12px;white-space:nowrap;color:var(--soluk)}
+.hg span{margin-top:2px} .hg strong{font-size:20px;font-variant-numeric:tabular-nums}
+.hg.sira{border-color:#F97316}
+.hg.gecti span{color:#15803D;font-weight:700}
 .test-son .sag-tuslar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 /* Ana ekran şiirleri (2026-12-18) */
 .siirler{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 4px;
