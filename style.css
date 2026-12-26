@@ -175,12 +175,6 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .konu{background:var(--kart);border-radius:14px;padding:12px;margin-top:12px;box-shadow:var(--golge);display:flex;flex-direction:column;gap:6px}
 .konu-bas{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px 6px;flex-wrap:wrap}
 .konu-bas h3{font-size:16px}
-/* az önemli konu: bulanık, sayılmaz, dokununca açılır (2026-12-23) */
-.az .konu-bas,.az-ic[data-act]{cursor:pointer}
-.az-not{margin:3px 0 0;font-size:13px;color:var(--soluk)}
-.az-satirlar{display:flex;flex-direction:column;gap:6px;transition:filter .25s,opacity .25s}
-.az:not(.acik) .az-satirlar{filter:blur(3px);opacity:.45;pointer-events:none}
-.az:not(.acik) h3{color:var(--soluk)}
 .sinav-not{margin:4px 0 0;font-size:13px;color:var(--renk);font-weight:600}
 .sinav-not b{font-weight:800}
 .konu-bas .btn{background:var(--renk);padding:7px 12px;font-size:13px}
@@ -420,7 +414,6 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .benzer-nokta{display:inline-flex;gap:4px;padding:3px 6px;border-radius:99px;background:var(--kart);vertical-align:middle}
 .benzer-nokta u{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #B9B4AA}
 .benzer-nokta u.d{background:var(--yesil);box-shadow:none}.benzer-nokta u.y{background:var(--kirmizi);box-shadow:none}
-.hoca-aciklama{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:16px;font-size:13px;color:var(--soluk)}
 
 /* benzer soru metni + yazılı çözüm (kaynak/benzer) */
 .bs{font:18px/1.45 "Helvetica Neue",Arial,sans-serif;color:#1d1d1f}

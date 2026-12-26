@@ -210,7 +210,6 @@ const renk = id => `var(--r-${id})`;
 // hepsi sayılır (Yusuf 2026-12-16; provalar ve soru çözümü videoları 2026-12-26'da kalktı); tek istisna sorular.json'da "az": true olan konu (logaritma: 6 video, 1 soru; Yusuf 2026-12-23)
 const azKonu = id => !!(D.konu[D.gk[id]] || {}).az;
 const anaGorevler = id => D.ders[id].gorevler.filter(g => !azKonu(g.id) && !g.yedek); // yedek = anlamazsa açılır, sayılmaz (Yusuf 2026-12-26)
-let azAcik = {}; // bulanık konu dokununca açılır
 // Matematik ve fizikte SADECE Yusuf'un verdiği sorular (2026-12-22): soru bağlanmamış videoda soru düğmesi/tiki yok
 const SADECE_HOCA = { mat: 1, fiz: 1 };
 function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && !D.gh[id].yedek && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
@@ -361,10 +360,7 @@ function sayisalCiz(id) {
     }
     // Sınavda bu konudan kaç soru geliyor (Yusuf 2026-12-21): başlığın altında
     const sv = k && k.sinav;
-    const sinav = sv ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}</p>` : '';
-    if (k && k.az) return `<div class="konu az ${azAcik[k.id] ? 'acik' : ''}" style="--renk:${renk(id)}"><div class="konu-bas" data-act="azac" data-k="${k.id}"><div><h3>${esc(baslik)}</h3>${sinav}
-      <p class="az-not">Çok önemli değil: ${ids.length} video, ilerlemeye sayılmaz · ${azAcik[k.id] ? 'kapatmak' : 'açmak'} için dokun</p></div>${azAcik[k.id] ? sag : ''}</div>
-      <div class="az-ic" ${azAcik[k.id] ? '' : `data-act="azac" data-k="${k.id}"`}><div class="az-satirlar" ${azAcik[k.id] ? '' : 'inert'}>${ids.map(x => gorevSatiri(x, true)).join('')}</div></div></div>`;
+    const sinav = sv && !SADECE_HOCA[id] ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}</p>` : '';
     return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
@@ -381,7 +377,7 @@ function sayisalCiz(id) {
 // Matematik + fizik: sorular önde, konu videoları en altta kapalı bölümde (Yusuf 2026-12-24)
 let videoAcik = {};
 const videoBolum = (id, ic) => { const g = D.ders[id].gorevler, a = !!videoAcik[id];
-  return `<button class="video-bas" data-act="videoac" data-d="${id}" aria-expanded="${a}" style="--renk:${renk(id)}"><span>🎬 <b>Konu videoları</b><small>${g.length} video · ${g.filter(x => S.bitti[x.id]).length} izlendi · ilerlemeye sayılmaz</small></span><i>${a ? '▴' : '▾'}</i></button>${a ? ic : ''}`; };
+  return `<button class="video-bas" data-act="videoac" data-d="${id}" aria-expanded="${a}" style="--renk:${renk(id)}"><span>🎬 <b>Konu anlatım videoları</b></span><i>${a ? '▴' : '▾'}</i></button>${a ? ic : ''}`; };
 
 /* ---------- Sözel ders sayfası (özet) ---------- */
 function maddeYaz(m) { const i = m.indexOf(':'); return i > 0 && i < 48 ? `<b>${esc(m.slice(0, i))}:</b>${esc(m.slice(i + 1))}` : esc(m); }
@@ -524,8 +520,7 @@ function kartlarCiz() {
       <button class="btn ikinci" data-act="git" data-g="${secim !== 'hepsi' ? secim : 'yol'}">${secim !== 'hepsi' ? '← ' + esc(kisaAd(secim)) : 'Yolum’a dön'}</button></div>`;
   } else {
     const kd = kartDurumu(secim);
-    govde = `<div class="kart-giris"><div><h2>Deste</h2><p class="soluk"><b style="color:var(--turuncu)">${kd.vadeli}</b> tekrar · <b style="color:var(--mavi)">${kd.yeni}</b> görmediğin · destede ${kd.toplam} kart</p>
-        <p class="soluk kucuk">Sınır yok: istediğin kadar çalış, istediğin yerde bırak. Bildiğin kart 3–14 gün sonra, bilemediğin ertesi gün tekrar gelir.</p></div>
+    govde = `<div class="kart-giris"><div><h2>Deste</h2><p class="soluk"><b style="color:var(--turuncu)">${kd.vadeli}</b> tekrar · <b style="color:var(--mavi)">${kd.yeni}</b> görmediğin · destede ${kd.toplam} kart</p></div>
         <div class="sag-btn"><button class="btn" data-act="kartbasla" data-d="${secim}">Başla</button><button class="btn ikinci" data-act="hepsi" data-d="${secim}">Bütün deste bir tur</button></div></div>
       <div class="depolar">${SOZEL.filter(id => secim === 'hepsi' || id === secim).map(id => `<div class="depo-sat" style="--renk:${renk(id)}"><div class="depo-ad">${dersEmoji(id)} ${esc(kisaAd(id))}<span class="soluk"> · sınav ${kisaTarih(S.ayar.sinav[id])} · ${D.deste[id].kartlar.length} kart</span></div>${depoCubugu(id)}</div>`).join('')}</div>`;
   }
@@ -606,8 +601,7 @@ function hocaKonular(dersId) {
   const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${q.az ? 'az-soru ' : ''}${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${q.az ? ', sayılmaz' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}${benzerNokta(q)}</button>`; };
   return `${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); if (!l.length) return '';
     const sv = k.sinav || {}; // başlık altında açıklama yok, sadece soru sayısı (Yusuf 2026-12-26)
-    return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</div>${k.pdf ? `<div class="hoca-pdf"><button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.filter(q => !q.az).length * (1 + BENZER_SAYI)} soruyu yazdır</button></div>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div></div>`; }).join('')}
-    <div class="hoca-aciklama">${hepsi.some(q => q.yildiz) ? '<span>⭐ Hoca “sorabilirim” dedi</span>' : ''}<span><span class="benzer-nokta"><u class="d"></u><u class="y"></u><u></u></span> 3 benzeri: doğru, yanlış, çözülmedi</span><span>✓ Soru ve 3 benzeri de yeşil olunca sayılır</span></div>`;
+    return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</div>${k.pdf ? `<div class="hoca-pdf"><button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.filter(q => !q.az).length * (1 + BENZER_SAYI)} soruyu yazdır</button></div>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div></div>`; }).join('')}`;
 }
 // Konu PDF'i (Yusuf 2026-12-23): tek dokunuş → bilgisayarda yazdırma penceresi (oradan PDF de kaydedilir), telefonda paylaş ekranı (Yazdır / Dosyalar'a Kaydet)
 const DOKUNMATIK = () => matchMedia('(pointer:coarse)').matches;
@@ -689,7 +683,7 @@ function testCiz() {
         return `<button class="sik ${c}" data-act="sik" data-h="${h}" ${secildi ? 'disabled' : ''}>${h}<small>${i + 1}</small></button>`;
       }).join('')}
         ${secildi ? `<p class="sonuc ${test.secim === q.c ? 'iyi' : 'kotu'}">${test.secim === q.c ? '✓ Doğru' : `✕ Doğru cevap ${q.c}`}</p>
-        ${cozumTus(q)}${benzerTus(q)}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' || test.tur === 'benzer' || test.tur === 'video' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${cozumTus(q)}${S.soru[q.id] !== undefined ? benzerTus(q) : ''}<p class="soluk kucuk">Önce kâğıtta çöz, sonra şıkkı seç.</p>`}${test.tur === 'video' && !(secildi && test.i + 1 >= n) ? '<button class="btn ikinci" data-act="testkapat">☰ Soru listesi</button>' : ''}</div></div></div>`;
+        ${cozumTus(q)}${benzerTus(q)}<button class="btn ileri" data-act="ileri">${test.i + 1 < n ? 'Sonraki soru →' : test.tur === 'hoca' || test.tur === 'benzer' || test.tur === 'video' ? 'Listeye dön →' : 'Sonucu gör →'}</button>` : `${cozumTus(q)}${S.soru[q.id] !== undefined ? benzerTus(q) : ''}`}${test.tur === 'video' && !(secildi && test.i + 1 >= n) ? '<button class="btn ikinci" data-act="testkapat">☰ Soru listesi</button>' : ''}</div></div></div>`;
   cizimKur();
   if (q.h) { const r = document.getElementById('soruResim'); r.className = 'bs'; r.innerHTML = q.h; return; } // benzer soru: resim değil yazı
   soruResmi(q).then(u => { const r = document.getElementById('soruResim'); if (r && test && test.sorular[test.i] === q) r.innerHTML = u ? `<img src="${u}" alt="Soru ${test.i + 1}">` : '<span class="soluk">Bu sorunun resmi yok.</span>'; })
@@ -829,7 +823,6 @@ document.addEventListener('click', e => {
     else S.video[id] = { d: 0, t: 0, gun: bugun(), elle: true };
     kaydet(); ciz(); }
   else if (act === 'deneme') denemeAc(b.dataset.d);
-  else if (act === 'azac') { azAcik[b.dataset.k] = !azAcik[b.dataset.k]; ciz(); }
   else if (act === 'videoac') { videoAcik[b.dataset.d] = !videoAcik[b.dataset.d]; ciz(); }
   else if (act === 'hocasoru') hocaAc(b.dataset.d, +b.dataset.n);
   else if (act === 'konupdf') konuPdf(b.dataset.k, b.dataset.t);
