@@ -274,15 +274,6 @@ function denemeSeridi() {
       <button class="btn" data-act="deneme" data-d="${id}">Başla</button></div>`;
   }).join('');
 }
-/* Ana ekran şiirleri (Yusuf 2026-12-18): düz Arapça, süslü yazı tipi ve hareke yok */
-const SIIRLER = [
-  [['شكوت إلى وكيع سوء حفظي', 'فأرشدني إلى ترك المعاصي'], ['وأخبرني بأن العلم نور', 'ونور الله لا يهدى لعاصي']],
-  [['أخي لن تنال العلم إلا بستة', 'سأنبيك عن تفصيلها ببيان'], ['ذكاء وحرص واجتهاد وبلغة', 'وصحبة أستاذ وطول زمان']]
-];
-function siirCiz() { // iki şiir yan yana: biri sağda biri solda, küçük kutular (Yusuf 2026-12-18)
-  const beyit = b => `<div class="beyit"><span>${b[0]}</span><span>${b[1]}</span></div>`;
-  return `<section class="siirler" dir="rtl" lang="ar">${SIIRLER.map(s => `<div class="siir">${s.map(beyit).join('')}<div class="siir-imza">— الإمام الشافعي</div></div>`).join('')}</section>`;
-}
 // "Burada olmalısın" işareti (Yusuf 2026-12-23): hiç video bitmemiş gibi 23 Aralık'ta 0'dan başlar, ilk sayısal sınavdan 2 gün önce %100 olur; her gün ilerler
 const HEDEF_BAS = '2026-12-23', HEDEF_PAY = 2;
 function hedefOran(g) {
@@ -338,7 +329,6 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
       ${sayisalCubuk(g)}
     </section>
     ${denemeSeridi()}
-    ${siirCiz()}
     <h3 class="genel-baslik">Evde · video + soru</h3>
     <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = p.toplam - p.biten; return kutu(id, `${k ? `${k} ${p.birim} kaldı` : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
