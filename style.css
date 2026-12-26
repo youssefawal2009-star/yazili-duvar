@@ -175,8 +175,6 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .konu{background:var(--kart);border-radius:14px;padding:12px;margin-top:12px;box-shadow:var(--golge);display:flex;flex-direction:column;gap:6px}
 .konu-bas{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px 6px;flex-wrap:wrap}
 .konu-bas h3{font-size:16px}
-.sinav-not{margin:4px 0 0;font-size:13px;color:var(--renk);font-weight:600}
-.sinav-not b{font-weight:800}
 .konu-bas .btn{background:var(--renk);padding:7px 12px;font-size:13px}
 .konu-bas .btn.ikinci{background:var(--kart);color:var(--renk);box-shadow:inset 0 0 0 1px var(--renk)}
 

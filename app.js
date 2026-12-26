@@ -251,14 +251,14 @@ function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Aya
 
 // İzlenecek aralık (Yusuf 2026-12-26: "hangi dakikalar arasını izleyeceğimi kim söyleyecek"): g.ar = [[başla sn, bitir sn], …]
 const dkSn = n => `${Math.floor(n / 60)}:${pad(n % 60)}`;
-const aralik = g => g.ar ? `⏱ <b class="aralik">${g.ar.map(([a, b]) => `${dkSn(a)} – ${dkSn(b)}`).join('</b> ve <b class="aralik">')}</b> arasını izle · ` : '';
+const aralik = g => g.ar ? `⏱ <b class="aralik">${g.ar.map(([a, b]) => `${dkSn(a)} – ${dkSn(b)}`).join('</b> ve <b class="aralik">')}</b> · ` : '';
 /* ---------- görev satırı ---------- */
 function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Sorular] — tikler aynı, tuşlar aynı (Yusuf 2026-12-16)
   const g = D.gh[id]; const b = !!S.bitti[id]; const sor = soruluVideo(id); const r = S.video[id];
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
   return `<div class="gorev ${tamam(id) ? 'bitti' : ''} ${g.yedek ? 'yedek' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${SADECE_HOCA[g.ders] ? '' : aralik(g)}${g.d} dk${sor ? (l => { const { d, y } = soruSay(l); return ` · ${l.length} soru${d + y ? ` (${d + y} çözüldü)` : ''}`; })(videoSorulari(id)) : ''}${SADECE_HOCA[g.ders] || g.yedek ? '' : ` · <b>${gorevSay(id)}&nbsp;görev</b>`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
+      <div class="ga">${SADECE_HOCA[g.ders] ? '' : aralik(g)}${g.d} dk${sor ? ` · ${videoSorulari(id).length} soru` : ''}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
     <div class="sat-tus">
       ${g.yedek ? '' : tik('gorev', b, SADECE_HOCA[g.ders] ? 'İzledim' : 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
       ${g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
@@ -348,8 +348,8 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
 }
 
 /* ---------- Sayısal ders sayfası ---------- */
-// Mat + fizik başlığı (Yusuf 2026-12-26): sadece ad + boydan boya çizgi; 📍 yanında yüzde, 🏁 bitiş
-const dersYolu = p => `<div class="ders-yol ${p.oran >= 1 ? 'bitti' : ''}" role="img" aria-label="${p.toplam} sorudan ${p.biten} tanesi bitti"><div class="dy-cizgi"><i style="width:${100 * p.oran}%"></i><span class="dy-ben" style="left:${100 * p.oran}%">📍<b class="${p.oran > .7 ? 'sola' : ''}">%${Math.round(100 * p.oran)}</b></span></div><span class="dy-son">🏁</span></div>`;
+// Dört sayısal dersin başlığı (Yusuf 2026-12-26): sadece ad + boydan boya çizgi; 📍 yanında yüzde, 🏁 bitiş
+const dersYolu = p => `<div class="ders-yol ${p.oran >= 1 ? 'bitti' : ''}" role="img" aria-label="${p.toplam} ${p.birim} içinden ${p.biten} tanesi bitti"><div class="dy-cizgi"><i style="width:${100 * p.oran}%"></i><span class="dy-ben" style="left:${100 * p.oran}%">📍<b class="${p.oran > .7 ? 'sola' : ''}">%${Math.round(100 * p.oran)}</b></span></div><span class="dy-son">🏁</span></div>`;
 function sayisalCiz(id) {
   const d = D.ders[id]; const p = dersIlerleme(id); const dn = denemeDurumu(id);
   const konular = D.konular.filter(k => k.ders === id);
@@ -360,21 +360,17 @@ function sayisalCiz(id) {
       sag = konuBitti(k) && !SADECE_HOCA[id] ? `<button class="btn ${r ? 'ikinci' : ''}" data-act="test" data-k="${k.id}">${r ? `Test ${r.d}/${r.t} · yeniden çöz` : `Teste başla · ${konuTesti(k).length} soru`}</button>`
         : '';
     }
-    // Sınavda bu konudan kaç soru geliyor (Yusuf 2026-12-21): başlığın altında
-    const sv = k && k.sinav;
-    const sinav = sv && !SADECE_HOCA[id] ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}</p>` : '';
-    return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
+    // başlığın yanında sadece "Sınavda N soru", dört derste aynı (Yusuf 2026-12-26)
+    const n = ((k && k.sinav) || {}).n, sinav = n && !SADECE_HOCA[id] ? `<b class="hoca-sinav">📝 Sınavda ${n} soru</b>` : '';
+    return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div class="hoca-bas"><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
   const videolar = konular.map(k => blok(k.ad, k.gorevler, k)).join('');
-  const sinavda = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0);
-  return `<section class="ders-bas ${SADECE_HOCA[id] ? 'yollu' : ''}" style="--renk:${renk(id)}">
-      <div><h1>${d.emoji} ${esc(d.ad)}</h1>
-      ${SADECE_HOCA[id] ? '' : `<p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${sinavda ? ` · sınavda <b>${sinavda} soru</b>` : ''}</p>
-      <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div>`}</div>
+  return `<section class="ders-bas yollu" style="--renk:${renk(id)}">
+      <div><h1>${d.emoji} ${esc(d.ad)}</h1></div>
       <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
       ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div>
-      ${SADECE_HOCA[id] ? dersYolu(p) : ''}</section>
+      ${dersYolu(p)}</section>
     ${denemeler ? `<p>${denemeler}</p>` : ''}
     ${SADECE_HOCA[id] && hocaSorulari(id).length ? `${hocaKonular(id)}${videoBolum(id, videolar)}` : videolar}`;
 }
