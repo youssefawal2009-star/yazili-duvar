@@ -444,3 +444,6 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .cozum-ic .d{color:var(--yesil);white-space:nowrap}.cozum-ic .y{color:var(--kirmizi);white-space:nowrap}
 .cozum-cevap{display:inline-block;padding:9px 18px;border-radius:99px;font-weight:700;background:#E4F6EA;color:#14743F}
 .ders-bas .sag-tuslar{flex-wrap:wrap}@media(max-width:480px){.ders-bas .sag-tuslar{min-width:0;max-width:100%}}
+/* videonun soru listesi (Yusuf 2026-12-26) */
+.liste-ozet{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:14px;font-weight:600;color:var(--soluk)}.liste-ozet .d{color:var(--yesil)}.liste-ozet .y{color:var(--kirmizi)}
+.liste-bas{margin:16px 0 8px;font-size:14.5px}.liste-ozet+.hoca-izgara{margin-top:14px}.liste-alt{margin-top:20px}
