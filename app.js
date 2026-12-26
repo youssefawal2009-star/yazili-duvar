@@ -159,12 +159,22 @@ function cozumAc() {
     d.innerHTML = `<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><div class="cozum-ic"><h3>📖 Çözüm</h3><ol>${q.y.map(x => `<li>${x}</li>`).join('')}</ol><p class="cozum-cevap">Cevap: ${q.c}</p></div>`; kutu.appendChild(d); return; }
   const d = document.createElement('div'); d.className = 'cozum';
   d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Çözümü kapat">✕</button><span class="soluk">Çözüm yükleniyor…</span>'; kutu.appendChild(d);
-  soruBayt(q.coz, 90000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
+  videoYukle(d, q.coz);
+}
+// Kendi konu anlatım videomuz (g.f): aynı oynatıcı, tam ekran üstte (Yusuf 2026-12-26)
+function anlatimAc(id) {
+  const g = D.gh[id]; if (!g || !g.f || document.querySelector('.cozum')) return;
+  const d = document.createElement('div'); d.className = 'cozum'; d.style.setProperty('--renk', renk(g.ders));
+  d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Videoyu kapat">✕</button><span class="soluk">Video yükleniyor…</span>'; document.body.appendChild(d);
+  videoYukle(d, g.f);
+}
+function videoYukle(d, f) {
+  soruBayt(f, 90000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
     if (!d.isConnected) return;
     const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.autoplay = true;
     v.src = d.dataset.u = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
     d.querySelector('span').replaceWith(v); hizTuslari(d, v); v.play().catch(() => {});
-  }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Çözüm açılamadı (internet?).'; });
+  }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Video açılamadı (internet?).'; });
 }
 // Video hızı: sadece açık olan video için; her açılışta 1x (Yusuf 2026-12-26)
 const HIZLAR = [1, 1.25, 1.5, 1.75, 2];
@@ -181,7 +191,7 @@ async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte ol
   const var_ = new Set((await ob.keys()).map(r => new URL(r.url).pathname.split('/').pop()));
   // önce soru resimleri, sonra özet sesleri (okulda internetsiz çalsın; Yusuf 2026-12-21)
   const sesler = Object.values(D.sozel).flatMap(o => [...(o.ses || []), o.sesHepsi]);
-  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...D.konular.flatMap(k => Object.values(k.pdf || {})), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz))].filter(Boolean))];
+  const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...D.konular.flatMap(k => Object.values(k.pdf || {})), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz)), ...Object.values(D.gh).map(g => g.f)].filter(Boolean))];
   const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
   for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
   // benzer soruların videoları topluca inmez (telefonda yer kaplamasın), izlenen kalır
@@ -205,7 +215,8 @@ let azAcik = {}; // bulanık konu dokununca açılır
 const SADECE_HOCA = { mat: 1, fiz: 1 };
 function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && !D.gh[id].yedek && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
-const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
+// g.soru = sadece soru satırı (videosu ortak: kimya tek video, Yusuf 2026-12-26); konuya bağlı olmayan görev = sadece video
+const tamam = id => (D.gh[id].soru || !!S.bitti[id]) && (!soruluVideo(id) || !!S.video[id]);
 const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek && !D.gh[id].yedek);
 const konuBitti = k => k.gorevler.every(id => D.gh[id].yedek || tamam(id));
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
@@ -215,7 +226,7 @@ const TIK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
 // adım: her tik ilerletir (Video + Sorular = 2 adım, prova = 1 adım); görev sayısı ancak hepsi bitince artar
-const adimOran = id => soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
+const adimOran = id => D.gh[id].soru ? (S.video[id] ? 1 : 0) : soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
 // Matematik ve fizikte ilerleme = hocanın çözülen soruları (Yusuf 2026-12-23): video/soru tikleri durur ama sayaca işlemez. Doğru da yanlış da çözülmüş sayılır; benzerler ve "az": true sorular (logaritmada 8 ve 28 dışındakiler; Yusuf 2026-12-26) sayılmaz
 const sayilanSorular = id => hocaSorulari(id).filter(q => !q.az);
 const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.some(q => q.no === no && S.soru[q.id] !== undefined)); // aynı soru iki konuda olabilir
@@ -245,10 +256,10 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
   return `<div class="gorev ${tamam(id) ? 'bitti' : ''} ${g.yedek ? 'yedek' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${aralik(g)}${g.d} dk${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
+      <div class="ga">${aralik(g)}${g.soru ? `${videoSorulari(id).length} soru` : `${g.d} dk`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
     <div class="sat-tus">
-      ${g.yedek ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
-      <a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
+      ${g.yedek || g.soru ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
+      ${g.soru ? '' : g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
     </div></div>`;
 }
 
@@ -354,7 +365,8 @@ function sayisalCiz(id) {
     return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
-  const videolar = konular.map(k => blok(k.ad, k.gorevler, k)).join('');
+  const tek = d.gorevler.filter(g => !D.gk[g.id]).map(g => g.id); // hiçbir konuya bağlı olmayan ortak videolar en üstte (kimya)
+  const videolar = (tek.length ? blok('🎬 Önce izle', tek, null) : '') + konular.map(k => blok(k.ad, k.gorevler, k)).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
       <p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
@@ -543,6 +555,7 @@ function videoSorulari(id) {
   const k = D.konu[D.gk[id]];
   // Hocanın PDF'i (Yusuf 2026-12-21): sorular videonun içeriğine göre elle eşleştirildi (q.v = video kimlikleri)
   const esli = k.sorular.filter(q => q.v && q.v.includes(id));
+  if (D.gh[id].soru) return esli;
   if (esli.length <= VIDEO_ESLI_EN_COK && (esli.length || SADECE_HOCA[k.ders])) return esli;
   // Kimya (2026-12-22): havuz büyükse alt konulardan (q.a) sırayla 1'er soru; önce çözülmemiş, sonra yanlış olanlar
   if (esli.length) {
@@ -808,6 +821,7 @@ document.addEventListener('click', e => {
   else if (act === 'git') git(b.dataset.g);
   else if (act === 'tekrar') { const x = S.tekrar.find(t => t.g === b.dataset.id && t.gun === b.dataset.gun); if (x) { x.ok = true; aktifYap(); kaydet(); ciz(); bildir('Tekrar tamam 👍'); } }
   else if (act === 'test') testAc(b.dataset.k);
+  else if (act === 'anlatim') anlatimAc(b.dataset.id);
   else if (act === 'vtest') videoTestAc(b.dataset.id);
   else if (act === 'sorutik') { const id = b.dataset.id;
     if (S.video[id]) { if (S.video[id].t && !confirm('Soruların sonucu silinsin mi?')) return; delete S.video[id]; }
@@ -861,6 +875,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => {
   if (!D || e.target.tagName === 'INPUT') return;
   if (document.querySelector('.pdf-kat')) { if (e.key === 'Escape') pdfKapat(); return; }
+  if (!test && document.querySelector('.cozum')) { if (e.key === 'Escape') cozumKapat(); return; }
   if (test) {
     if (document.querySelector('.cozum')) { if (e.key === 'Escape') cozumKapat(); return; }
     if (e.key === 'Escape') testKapat();

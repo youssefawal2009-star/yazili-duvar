@@ -32,6 +32,8 @@ async function dosyaSifrele(kf, bayt) {
   }
   yazilan.add(ad); return `s/${ad}`;
 }
+// konu anlatım videosu (Yusuf 2026-12-26): görevde "dosya" → kaynak/cozum/anlatim/<dosya>.mp4 → g.f
+for (const d of veri.gorev.dersler) for (const g of d.gorevler) if (g.dosya) { const kf = `./kaynak/cozum/anlatim/${g.dosya}.mp4`; g.f = await dosyaSifrele(kf, readFileSync(yol(kf))); delete g.dosya; }
 // benzer sorular (Yusuf 2026-12-23): kaynak/benzer/yap.py → kaynak/benzer.json; metin sorusu, resim yok; çözüm videosu kaynak/cozum/benzer-video/<id>.mp4 → coz
 const benzer = existsSync(yol('./kaynak/benzer.json')) ? oku('benzer') : {}; let benzerSay = 0, benzerCoz = 0;
 for (const b of Object.values(benzer).flat()) { const cz = `./kaynak/cozum/benzer-video/${b.id}.mp4`; if (existsSync(yol(cz))) { b.coz = await dosyaSifrele(cz, readFileSync(yol(cz))); benzerCoz++; } }
