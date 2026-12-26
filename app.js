@@ -850,6 +850,14 @@ document.addEventListener('change', e => {
     r.readAsText(t.files[0]);
   }
 });
+// Çözüm videosunda sağ/sol ok = YouTube gibi 5 sn (Yusuf 2026-12-26); tarayıcının kendi sarması çalışmasın diye önce biz yakalarız
+const SAR = 5;
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const v = document.querySelector('.cozum video'); if (!v) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (v.duration) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? SAR : -SAR)));
+}, true);
 document.addEventListener('keydown', e => {
   if (!D || e.target.tagName === 'INPUT') return;
   if (document.querySelector('.pdf-kat')) { if (e.key === 'Escape') pdfKapat(); return; }
