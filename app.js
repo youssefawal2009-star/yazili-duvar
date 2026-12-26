@@ -226,9 +226,9 @@ const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
 // adım: her tik ilerletir (Video + Sorular = 2 adım, prova = 1 adım); görev sayısı ancak hepsi bitince artar
 const adimOran = id => soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
-// Matematik ve fizikte ilerleme = hocanın çözülen soruları (Yusuf 2026-12-23): video/soru tikleri durur ama sayaca işlemez. Doğru da yanlış da çözülmüş sayılır; benzerler ve "az": true sorular (logaritmada 8 ve 28 dışındakiler; Yusuf 2026-12-26) sayılmaz
+// Matematik ve fizikte ilerleme = hocanın çözülen soruları (Yusuf 2026-12-23): video/soru tikleri durur ama sayaca işlemez. Soru, kendisi + bütün benzerleri doğruysa sayılır; S.soru son cevabı tuttuğu için sonradan biri yanlış çözülürse sayılmaktan çıkar (Yusuf 2026-12-26). "az": true sorular (logaritmada 8 ve 28 dışındakiler) sayılmaz
 const sayilanSorular = id => hocaSorulari(id).filter(q => !q.az);
-const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.some(q => q.no === no && S.soru[q.id] !== undefined)); // aynı soru iki konuda olabilir
+const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.some(q => q.no === no && S.soru[q.id] === true && (q.benzer || []).every(b => S.soru[b.id] === true))); // aynı soru iki konuda olabilir
 function dersIlerleme(id) {
   if (SADECE_HOCA[id]) { const l = sayilanSorular(id), n = l.filter(q => soruCozuldu(id, q.no)).length; return { biten: n, toplam: l.length, oran: l.length ? n / l.length : 0, birim: 'soru' }; }
   const ana = anaGorevler(id); const biten = ana.filter(x => tamam(x.id)).length;
@@ -613,7 +613,7 @@ function hocaKonular(dersId) {
   return `${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); if (!l.length) return '';
     const sv = k.sinav || {}, not = [sv.not, l.some(q => q.az) && 'soluk sorular sayılmaz'].filter(Boolean).join(' · ');
     return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</div>${not ? `<p class="hoca-not">${esc(not)}</p>` : ''}${k.pdf ? `<div class="hoca-pdf"><button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.filter(q => !q.az).length * (1 + BENZER_SAYI)} soruyu yazdır</button></div>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div></div>`; }).join('')}
-    <div class="hoca-aciklama">${hepsi.some(q => q.yildiz) ? '<span>⭐ Hoca “sorabilirim” dedi</span>' : ''}<span><span class="benzer-nokta"><u class="d"></u><u class="y"></u><u></u></span> 3 benzeri: doğru, yanlış, çözülmedi</span></div>`;
+    <div class="hoca-aciklama">${hepsi.some(q => q.yildiz) ? '<span>⭐ Hoca “sorabilirim” dedi</span>' : ''}<span><span class="benzer-nokta"><u class="d"></u><u class="y"></u><u></u></span> 3 benzeri: doğru, yanlış, çözülmedi</span><span>✓ Soru ve 3 benzeri de yeşil olunca sayılır</span></div>`;
 }
 // Konu PDF'i (Yusuf 2026-12-23): tek dokunuş → bilgisayarda yazdırma penceresi (oradan PDF de kaydedilir), telefonda paylaş ekranı (Yazdır / Dosyalar'a Kaydet)
 const DOKUNMATIK = () => matchMedia('(pointer:coarse)').matches;
