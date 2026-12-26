@@ -136,6 +136,8 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .gb{font-weight:600;font-size:14.5px;line-height:1.3}
 .ga{font-size:12px;color:var(--soluk);margin-top:2px}
 .etiket{font-weight:700;color:var(--turuncu)}
+.aralik{color:var(--yazi);font-size:13px;white-space:nowrap}
+.gorev.yedek{opacity:.7}
 .oynat{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--kart);color:#E11D48;box-shadow:inset 0 0 0 1px var(--cizgi)}
 .oynat svg{width:16px;height:16px}
 .oynat:hover{background:#E11D48;color:#fff}

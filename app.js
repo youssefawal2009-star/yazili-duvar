@@ -167,7 +167,7 @@ function cozumAc() {
   }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Çözüm açılamadı (internet?).'; });
 }
 // Video hızı (Yusuf 2026-12-23): seçilen hız sonraki videolarda da kalır
-const HIZLAR = [1, 1.25, 1.5, 2];
+const HIZLAR = [1, 1.25, 1.5, 1.75, 2];
 function hizTuslari(d, v) {
   const s = document.createElement('div'); s.className = 'hiz'; d.appendChild(s);
   const kur = h => { v.defaultPlaybackRate = v.playbackRate = h; s.innerHTML = HIZLAR.map(x => `<button data-act="hiz" data-h="${x}" class="${x === h ? 'secili' : ''}" aria-pressed="${x === h}">${String(x).replace('.', ',')}x</button>`).join(''); };
@@ -197,17 +197,17 @@ const dersAdi = id => (D.ders[id] || D.sozel[id] || {}).ad || id;
 const kisaAd = id => ({ edebiyat: 'Edebiyat', din: 'Din Kültürü', inkilap: 'İnkılap' })[id] || dersAdi(id);
 const dersEmoji = id => (D.ders[id] || D.sozel[id] || {}).emoji || '';
 const renk = id => `var(--r-${id})`;
-// hepsi sayılır (soru çözümü videoları ve provalar dahil, Yusuf 2026-12-16); tek istisna sorular.json'da "az": true olan konu (logaritma: 6 video, 1 soru; Yusuf 2026-12-23)
+// hepsi sayılır (Yusuf 2026-12-16; provalar ve soru çözümü videoları 2026-12-26'da kalktı); tek istisna sorular.json'da "az": true olan konu (logaritma: 6 video, 1 soru; Yusuf 2026-12-23)
 const azKonu = id => !!(D.konu[D.gk[id]] || {}).az;
-const anaGorevler = id => D.ders[id].gorevler.filter(g => !azKonu(g.id));
+const anaGorevler = id => D.ders[id].gorevler.filter(g => !azKonu(g.id) && !g.yedek); // yedek = anlamazsa açılır, sayılmaz (Yusuf 2026-12-26)
 let azAcik = {}; // bulanık konu dokununca açılır
 // Matematik ve fizikte SADECE Yusuf'un verdiği sorular (2026-12-22): soru bağlanmamış videoda soru düğmesi/tiki yok
 const SADECE_HOCA = { mat: 1, fiz: 1 };
-function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
+function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && !D.gh[id].yedek && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
 const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
-const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek);
-const konuBitti = k => k.gorevler.every(id => tamam(id));
+const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek && !D.gh[id].yedek);
+const konuBitti = k => k.gorevler.every(id => D.gh[id].yedek || tamam(id));
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
 const konuTesti = k => { const a = k.sorular.filter(q => !q.d); return a.length ? a : k.sorular; }; // konu testi: ilk testler; d=1 olanlar sadece ara denemede
 const sonGun = ids => ids.map(id => S.ayar.sinav[id]).sort().pop();
@@ -236,15 +236,18 @@ function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Aya
 }
 
 
+// İzlenecek aralık (Yusuf 2026-12-26: "hangi dakikalar arasını izleyeceğimi kim söyleyecek"): g.ar = [[başla sn, bitir sn], …]
+const dkSn = n => `${Math.floor(n / 60)}:${pad(n % 60)}`;
+const aralik = g => g.ar ? `⏱ <b class="aralik">${g.ar.map(([a, b]) => `${dkSn(a)} – ${dkSn(b)}`).join('</b> ve <b class="aralik">')}</b> arasını izle · ` : '';
 /* ---------- görev satırı ---------- */
 function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Sorular] — tikler aynı, tuşlar aynı (Yusuf 2026-12-16)
   const g = D.gh[id]; const b = !!S.bitti[id]; const sor = soruluVideo(id); const r = S.video[id];
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
-  return `<div class="gorev ${tamam(id) ? 'bitti' : ''}" style="--renk:${renk(g.ders)}">
+  return `<div class="gorev ${tamam(id) ? 'bitti' : ''} ${g.yedek ? 'yedek' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${g.d} dk${g.prova ? ' · <span class="etiket">Prova</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
+      <div class="ga">${aralik(g)}${g.d} dk${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}${r && r.t ? ` · sorular ${r.d}/${r.t}` : ''}</div></div>
     <div class="sat-tus">
-      ${tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
+      ${g.yedek ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
       <a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
     </div></div>`;
 }
@@ -335,7 +338,6 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
 function sayisalCiz(id) {
   const d = D.ders[id]; const p = dersIlerleme(id); const dn = denemeDurumu(id);
   const konular = D.konular.filter(k => k.ders === id);
-  const konusuz = d.gorevler.filter(g => !D.gk[g.id]);
   const blok = (baslik, ids, k) => {
     let sag = '';
     if (k && k.sorular.length) {
@@ -352,7 +354,7 @@ function sayisalCiz(id) {
     return `<div class="konu" style="--renk:${renk(id)}"><div class="konu-bas"><div><h3>${esc(baslik)}</h3>${sinav}</div>${sag}</div>${ids.map(x => gorevSatiri(x, true)).join('')}</div>`;
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
-  const videolar = konular.map(k => blok(k.ad, k.gorevler, k)).join('') + (konusuz.length ? blok('Yazılı provası', konusuz.map(g => g.id), null) : '');
+  const videolar = konular.map(k => blok(k.ad, k.gorevler, k)).join('');
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
       <p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
