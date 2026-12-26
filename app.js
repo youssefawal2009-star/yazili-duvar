@@ -212,11 +212,11 @@ const azKonu = id => !!(D.konu[D.gk[id]] || {}).az;
 const anaGorevler = id => D.ders[id].gorevler.filter(g => !azKonu(g.id) && !g.yedek); // yedek = anlamazsa açılır, sayılmaz (Yusuf 2026-12-26)
 // Matematik ve fizikte SADECE Yusuf'un verdiği sorular (2026-12-22): soru bağlanmamış videoda soru düğmesi/tiki yok
 const SADECE_HOCA = { mat: 1, fiz: 1 };
-function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && !D.gh[id].yedek && (!SADECE_HOCA[k.ders] || k.sorular.some(q => q.v && q.v.includes(id)))); }
+function soruluVideo(id) { const k = D.konu[D.gk[id]]; return !!(k && k.sorular.length && !D.gh[id].prova && !D.gh[id].yedek && !SADECE_HOCA[k.ders]); } // mat + fizik: videoda soru yok, sorular üstteki listede (Yusuf 2026-12-26)
 // Bir video ancak hem Video hem Sorular tikliyse bitmiş sayılır (Yusuf 2026-12-16)
 const tamam = id => !!S.bitti[id] && (!soruluVideo(id) || !!S.video[id]);
 const konuAna = k => k.gorevler.filter(id => !D.gh[id].ek && !D.gh[id].yedek);
-const konuBitti = k => k.gorevler.every(id => D.gh[id].yedek || tamam(id));
+const konuBitti = k => k.gorevler.every(id => D.gh[id].yedek || tamam(id)) && (!SADECE_HOCA[k.ders] || k.sorular.every(q => q.az || S.soru[q.id] !== undefined)); // mat + fizik: videolar izlendi + konunun soruları çözüldü (ara deneme için)
 const konuSonu = k => { const a = konuAna(k); return a[a.length - 1]; };
 const konuTesti = k => { const a = k.sorular.filter(q => !q.d); return a.length ? a : k.sorular; }; // konu testi: ilk testler; d=1 olanlar sadece ara denemede
 const sonGun = ids => ids.map(id => S.ayar.sinav[id]).sort().pop();
@@ -260,7 +260,7 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
     <div class="gv"><div class="gb">${esc(g.b)}</div>
       <div class="ga">${aralik(g)}${g.d} dk${sor ? (l => { const { d, y } = soruSay(l); return ` · ${l.length} soru${d + y ? ` (${d + y} çözüldü)` : ''}`; })(videoSorulari(id)) : ''}${SADECE_HOCA[g.ders] || g.yedek ? '' : ` · <b>${gorevSay(id)}&nbsp;görev</b>`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
     <div class="sat-tus">
-      ${g.yedek ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
+      ${g.yedek ? '' : tik('gorev', b, SADECE_HOCA[g.ders] ? 'İzledim' : 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
       ${g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
     </div></div>`;
 }
@@ -355,7 +355,7 @@ function sayisalCiz(id) {
     let sag = '';
     if (k && k.sorular.length) {
       const r = S.test[k.id];
-      sag = konuBitti(k) ? `<button class="btn ${r ? 'ikinci' : ''}" data-act="test" data-k="${k.id}">${r ? `Test ${r.d}/${r.t} · yeniden çöz` : `Teste başla · ${konuTesti(k).length} soru`}</button>`
+      sag = konuBitti(k) && !SADECE_HOCA[id] ? `<button class="btn ${r ? 'ikinci' : ''}" data-act="test" data-k="${k.id}">${r ? `Test ${r.d}/${r.t} · yeniden çöz` : `Teste başla · ${konuTesti(k).length} soru`}</button>`
         : '';
     }
     // Sınavda bu konudan kaç soru geliyor (Yusuf 2026-12-21): başlığın altında
