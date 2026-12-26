@@ -224,19 +224,23 @@ const sonGun = ids => ids.map(id => S.ayar.sinav[id]).sort().pop();
 const TIK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const OYNAT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const saat = dk => (Math.round(dk / 6) / 10).toLocaleString('tr-TR');
-// adım: her tik ilerletir (Video + Sorular = 2 adım, prova = 1 adım); görev sayısı ancak hepsi bitince artar
-const adimOran = id => soruluVideo(id) ? ((S.bitti[id] ? 1 : 0) + (S.video[id] ? 1 : 0)) / 2 : (S.bitti[id] ? 1 : 0);
+// Görev = emek (Yusuf 2026-12-26): 1 görev ≈ 12 dk iş = 1 mat/fizik sorusu + 3 benzeri. Kimya + biyolojide videonun dakikası + soru başına 2 dk; uzun iş daha çok görev sayılır
+const GOREV_DK = 12, SORU_DK = 2;
+const soruDk = id => soruluVideo(id) ? videoSorulari(id).length * SORU_DK : 0;
+const gorevSay = id => Math.max(1, Math.round((D.gh[id].d + soruDk(id)) / GOREV_DK));
+// her tik kendi dakikası kadar ilerletir: Video tiki videonun payını, Sorular tiki soruların payını ekler
+const adimOran = id => { const v = D.gh[id].d, s = soruDk(id); return ((S.bitti[id] ? v : 0) + (S.video[id] ? s : 0)) / (v + s); };
 // Matematik ve fizikte ilerleme = hocanın çözülen soruları (Yusuf 2026-12-23): video/soru tikleri durur ama sayaca işlemez. Soru, kendisi + bütün benzerleri doğruysa sayılır; S.soru son cevabı tuttuğu için sonradan biri yanlış çözülürse sayılmaktan çıkar (Yusuf 2026-12-26). "az": true sorular (logaritmada 8 ve 28 dışındakiler) sayılmaz
 const sayilanSorular = id => hocaSorulari(id).filter(q => !q.az);
 const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.some(q => q.no === no && S.soru[q.id] === true && (q.benzer || []).every(b => S.soru[b.id] === true))); // aynı soru iki konuda olabilir
 function dersIlerleme(id) {
   if (SADECE_HOCA[id]) { const l = sayilanSorular(id), n = l.filter(q => soruCozuldu(id, q.no)).length; return { biten: n, toplam: l.length, oran: l.length ? n / l.length : 0, birim: 'soru' }; }
-  const ana = anaGorevler(id); const biten = ana.filter(x => tamam(x.id)).length;
-  return { biten, toplam: ana.length, birim: 'görev', oran: ana.reduce((s, x) => s + adimOran(x.id), 0) / ana.length };
+  const ana = anaGorevler(id), toplam = ana.reduce((t, x) => t + gorevSay(x.id), 0), yapilan = ana.reduce((t, x) => t + gorevSay(x.id) * adimOran(x.id), 0);
+  return { biten: Math.floor(yapilan + 1e-9), toplam, birim: 'görev', oran: toplam ? yapilan / toplam : 0 };
 }
 function genelIlerleme() {
   let b = 0, t = 0;
-  SAYISAL().forEach(id => { const p = SADECE_HOCA[id] ? dersIlerleme(id) : null; anaGorevler(id).forEach(g => { t += g.d; b += g.d * (p ? p.oran : adimOran(g.id)); }); }); // dersin ağırlığı aynı kalır
+  SAYISAL().forEach(id => { const p = dersIlerleme(id); t += p.toplam; b += p.toplam * p.oran; }); // dersin ağırlığı = görev sayısı
   return t ? b / t : 0;
 }
 
@@ -255,7 +259,7 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
   const tik = (act, ok, ad) => `<button class="tikcip ${ok ? 'tamam' : ''}" data-act="${act}" data-id="${id}" title="${ok ? 'Geri almak için tıkla' : 'Bitirince işaretle'}"><span class="tik">${TIK}</span>${ad}</button>`;
   return `<div class="gorev ${tamam(id) ? 'bitti' : ''} ${g.yedek ? 'yedek' : ''}" style="--renk:${renk(g.ders)}">
     <div class="gv"><div class="gb">${esc(g.b)}</div>
-      <div class="ga">${aralik(g)}${g.d} dk${sor ? (l => { const { d, y } = soruSay(l); return ` · ${l.length} soru${d + y ? ` (${d + y} çözüldü)` : ''}`; })(videoSorulari(id)) : ''}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
+      <div class="ga">${aralik(g)}${g.d} dk${sor ? (l => { const { d, y } = soruSay(l); return ` · ${l.length} soru${d + y ? ` (${d + y} çözüldü)` : ''}`; })(videoSorulari(id)) : ''}${SADECE_HOCA[g.ders] || g.yedek ? '' : ` · <b>${gorevSay(id)}&nbsp;görev</b>`}${g.yedek ? ' · <span class="etiket">Sadece anlamazsan aç, sayılmaz</span>' : ''}</div></div>
     <div class="sat-tus">
       ${g.yedek ? '' : tik('gorev', b, 'Video')}${sor ? tik('sorutik', !!r, 'Sorular') : ''}
       ${g.f ? `<button class="git-btn" data-act="anlatim" data-id="${id}">▶ Video</button>` : `<a class="git-btn" href="${yt(g)}" target="_blank" rel="noopener">▶ Video</a>`}${sor ? `<button class="git-btn" data-act="vtest" data-id="${id}">📝 Sorular</button>` : ''}
