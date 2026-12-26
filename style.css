@@ -440,9 +440,13 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .liste-ozet{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:14px;font-weight:600;color:var(--soluk)}.liste-ozet .d{color:var(--yesil)}.liste-ozet .y{color:var(--kirmizi)}
 .liste-bas{margin:16px 0 8px;font-size:14.5px}.liste-ozet+.hoca-izgara{margin-top:14px}.liste-alt{margin-top:20px}
 /* mat + fizik: boydan boya yol çizgisi (Yusuf 2026-12-26) */
-.ders-bas>.ders-yol{flex:1 0 100%;display:flex;align-items:center;gap:8px;padding:22px 0 2px 8px}
-.dy-cizgi{position:relative;flex:1;height:10px;border-radius:10px;background:var(--cizgi)}
-.dy-cizgi i{display:block;height:100%;border-radius:10px;background:var(--renk);transition:width .3s}
-.dy-ben{position:absolute;bottom:4px;transform:translateX(-50%);font-size:24px;line-height:1;transition:left .3s}
-.dy-son{font-size:26px;line-height:1}
-.ders-yol.bitti .dy-ben{display:none}.ders-yol.bitti .dy-cizgi i{background:var(--yesil)}
+.ders-bas.yollu{align-items:center;gap:0 12px;margin-bottom:18px}
+.ders-bas.yollu>div:first-child{min-width:0}.ders-bas.yollu h1{margin:0}
+.ders-bas>.ders-yol{flex:1 0 100%;display:flex;align-items:center;gap:8px;padding:30px 0 0 8px}
+.dy-cizgi{position:relative;flex:1;height:12px;border-radius:12px;background:var(--cizgi)}
+.dy-cizgi i{display:block;height:100%;border-radius:12px;background:var(--renk);transition:width .3s}
+.dy-ben{position:absolute;bottom:5px;transform:translateX(-50%);font-size:24px;line-height:1;transition:left .3s}
+.dy-ben b{position:absolute;left:calc(100% + 2px);bottom:10px;font-size:17px;font-weight:800;color:var(--renk);white-space:nowrap}
+.dy-ben b.sola{left:auto;right:calc(100% + 2px)}
+.dy-son{font-size:28px;line-height:1}
+.ders-yol.bitti .dy-ben{font-size:0}.ders-yol.bitti .dy-ben b{bottom:12px;color:var(--yesil)}.ders-yol.bitti .dy-cizgi i{background:var(--yesil)}
