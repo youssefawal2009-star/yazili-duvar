@@ -361,7 +361,7 @@ function sayisalCiz(id) {
     }
     // Sınavda bu konudan kaç soru geliyor (Yusuf 2026-12-21): başlığın altında
     const sv = k && k.sinav;
-    const sinav = sv ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}${sv.not ? ` · ${esc(sv.not)}` : ''}</p>` : '';
+    const sinav = sv ? `<p class="sinav-not">📝 ${sv.n ? `Buradan <b>${sv.n} soru</b> geliyor` : 'Buradan doğrudan soru yok'}</p>` : '';
     if (k && k.az) return `<div class="konu az ${azAcik[k.id] ? 'acik' : ''}" style="--renk:${renk(id)}"><div class="konu-bas" data-act="azac" data-k="${k.id}"><div><h3>${esc(baslik)}</h3>${sinav}
       <p class="az-not">Çok önemli değil: ${ids.length} video, ilerlemeye sayılmaz · ${azAcik[k.id] ? 'kapatmak' : 'açmak'} için dokun</p></div>${azAcik[k.id] ? sag : ''}</div>
       <div class="az-ic" ${azAcik[k.id] ? '' : `data-act="azac" data-k="${k.id}"`}><div class="az-satirlar" ${azAcik[k.id] ? '' : 'inert'}>${ids.map(x => gorevSatiri(x, true)).join('')}</div></div></div>`;
@@ -605,8 +605,8 @@ function hocaKonular(dersId) {
   const hepsi = hocaSorulari(dersId), var_ = new Set(hepsi);
   const tus = q => { const d = S.soru[q.id]; return `<button class="hoca-no ${q.az ? 'az-soru ' : ''}${d === true ? 'dogru' : d === false ? 'yanlis' : ''}" data-act="hocasoru" data-d="${dersId}" data-n="${q.no}" aria-label="${q.no}. soru${q.yildiz ? ', hoca sorabilir' : ''}${q.az ? ', sayılmaz' : ''}${d === true ? ', doğru' : d === false ? ', yanlış' : ''}">${q.no}${q.yildiz ? '<i>⭐</i>' : ''}${benzerNokta(q)}</button>`; };
   return `${D.konular.filter(k => k.ders === dersId).map(k => { const l = k.sorular.filter(q => var_.has(q)).sort((a, b) => a.no - b.no); if (!l.length) return '';
-    const sv = k.sinav || {}, not = [sv.not, l.some(q => q.az) && 'soluk sorular sayılmaz'].filter(Boolean).join(' · ');
-    return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</div>${not ? `<p class="hoca-not">${esc(not)}</p>` : ''}${k.pdf ? `<div class="hoca-pdf"><button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.filter(q => !q.az).length * (1 + BENZER_SAYI)} soruyu yazdır</button></div>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div></div>`; }).join('')}
+    const sv = k.sinav || {}; // başlık altında açıklama yok, sadece soru sayısı (Yusuf 2026-12-26)
+    return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${sv.n ? `<b class="hoca-sinav">📝 Sınavda ${sv.n} soru</b>` : ''}</div>${k.pdf ? `<div class="hoca-pdf"><button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.filter(q => !q.az).length * (1 + BENZER_SAYI)} soruyu yazdır</button></div>` : ''}<div class="hoca-izgara">${l.map(tus).join('')}</div></div>`; }).join('')}
     <div class="hoca-aciklama">${hepsi.some(q => q.yildiz) ? '<span>⭐ Hoca “sorabilirim” dedi</span>' : ''}<span><span class="benzer-nokta"><u class="d"></u><u class="y"></u><u></u></span> 3 benzeri: doğru, yanlış, çözülmedi</span><span>✓ Soru ve 3 benzeri de yeşil olunca sayılır</span></div>`;
 }
 // Konu PDF'i (Yusuf 2026-12-23): tek dokunuş → bilgisayarda yazdırma penceresi (oradan PDF de kaydedilir), telefonda paylaş ekranı (Yazdır / Dosyalar'a Kaydet)
