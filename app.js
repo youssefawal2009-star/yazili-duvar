@@ -348,6 +348,8 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
 }
 
 /* ---------- Sayısal ders sayfası ---------- */
+// Mat + fizik başlığı (Yusuf 2026-12-26): sayı ve yüzde yok; boydan boya çizgi, 📍 neredesin, 🏁 bitiş
+const dersYolu = p => `<div class="ders-yol ${p.oran >= 1 ? 'bitti' : ''}" role="img" aria-label="${p.toplam} sorudan ${p.biten} tanesi bitti"><div class="dy-cizgi"><i style="width:${100 * p.oran}%"></i><span class="dy-ben" style="left:${100 * p.oran}%">📍</span></div><span class="dy-son">🏁</span></div>`;
 function sayisalCiz(id) {
   const d = D.ders[id]; const p = dersIlerleme(id); const dn = denemeDurumu(id);
   const konular = D.konular.filter(k => k.ders === id);
@@ -365,12 +367,14 @@ function sayisalCiz(id) {
   };
   const denemeler = (S.deneme[id] || []).map(x => `<span class="cip">🧪 ${kisaTarih(x.gun)} · ${x.d}/${x.t}</span>`).join('');
   const videolar = konular.map(k => blok(k.ad, k.gorevler, k)).join('');
+  const sinavda = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0);
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><h1>${d.emoji} ${esc(d.ad)}</h1>
-      <p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${(() => { const t = konular.reduce((a, k) => a + ((k.sinav || {}).n || 0), 0); return t ? ` · sınavda <b>${t} soru</b>` : ''; })()}</p>
-      <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div></div>
+      ${SADECE_HOCA[id] ? (sinavda ? `<p>Sınavda <b>${sinavda} soru</b></p>` : '') : `<p><b>${p.toplam - p.biten}</b> ${p.birim} kaldı · ${p.biten}/${p.toplam} ${p.birim === 'soru' ? 'çözüldü' : 'bitti'} · %${Math.round(100 * p.oran)}${sinavda ? ` · sınavda <b>${sinavda} soru</b>` : ''}</p>
+      <div class="cubuk"><i style="width:${100 * p.oran}%"></i></div>`}</div>
       <div class="sag-tuslar">${D.deste[id] ? (() => { const kd = kartDurumu(id); return `<button class="btn ikinci" data-act="kartbasla" data-d="${id}">🃏 Kartlar${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}`; })() : ''}
-      ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div></section>
+      ${dn && dn.hazir ? `<button class="btn" data-act="deneme" data-d="${id}">🧪 Ara deneme hazır · Başla</button>` : ''}</div>
+      ${SADECE_HOCA[id] ? dersYolu(p) : ''}</section>
     ${denemeler ? `<p>${denemeler}</p>` : ''}
     ${SADECE_HOCA[id] && hocaSorulari(id).length ? `${hocaKonular(id)}${videoBolum(id, videolar)}` : videolar}`;
 }
