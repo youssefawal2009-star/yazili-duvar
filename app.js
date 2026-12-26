@@ -166,13 +166,13 @@ function cozumAc() {
     d.querySelector('span').replaceWith(v); hizTuslari(d, v); v.play().catch(() => {});
   }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Çözüm açılamadı (internet?).'; });
 }
-// Video hızı (Yusuf 2026-12-23): seçilen hız sonraki videolarda da kalır
+// Video hızı: sadece açık olan video için; her açılışta 1x (Yusuf 2026-12-26)
 const HIZLAR = [1, 1.25, 1.5, 1.75, 2];
 function hizTuslari(d, v) {
   const s = document.createElement('div'); s.className = 'hiz'; d.appendChild(s);
   const kur = h => { v.defaultPlaybackRate = v.playbackRate = h; s.innerHTML = HIZLAR.map(x => `<button data-act="hiz" data-h="${x}" class="${x === h ? 'secili' : ''}" aria-pressed="${x === h}">${String(x).replace('.', ',')}x</button>`).join(''); };
-  d.hizKur = h => { S.ayar.hiz = h; kaydet(); kur(h); };
-  kur(HIZLAR.includes(S.ayar.hiz) ? S.ayar.hiz : 1);
+  d.hizKur = kur;
+  kur(1);
 }
 function cozumKapat() { const d = document.querySelector('.cozum'); if (!d) return false; if (d.dataset.u) URL.revokeObjectURL(d.dataset.u); d.remove(); return true; }
 async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte olanı atlar
