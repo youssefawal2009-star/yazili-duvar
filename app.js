@@ -1,4 +1,4 @@
-/* Yolum (eski adı Yazılı Duvarı) v2 — bütün yolculuk tek sayfada. Veriler tarayıcıda (localStorage) durur. */
+/* Yolum (eski adı Yazılı Duvarı) v2 — bütün yolculuk tek sayfada. Veriler tarayıcıda (localStorage) + internetteki kasada (Supabase) durur. */
 'use strict';
 
 const ANAHTAR = 'yazili-duvar-v1';          // ilerleme anahtarı (v1 ile aynı: ilerleme kaybolmasın)
@@ -24,6 +24,7 @@ const VARSAYILAN = {
 
 let D = null;         // içerik
 let S = null;         // ilerleme
+let ESIT = null;      // internetteki kasayla son ortak hâl {surum, veri}
 let KEY = null;       // açık anahtar (soru resimlerini çözmek için)
 let gorunum = 'yol';  // 'yol' | ders kimliği | 'kartlar' | 'ayarlar'
 let oturum = null;    // kart oturumu
@@ -49,6 +50,10 @@ function durumYukle() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(ANAHTAR)); } catch (e) { s = null; }
   s = s || {};
+  ESIT = s.esit || null; delete s.esit; // internetteki kasayla en son aynı olduğumuz hâl
+  return tamamla(s);
+}
+function tamamla(s) {
   s.ayar = Object.assign({}, VARSAYILAN, s.ayar || {});
   s.ayar.sinav = Object.assign({}, VARSAYILAN.sinav, (s.ayar && s.ayar.sinav) || {});
   delete s.ayar.sinav.ingilizce; // İngilizce kaldırıldı (2026-12-15)
@@ -64,7 +69,69 @@ function durumYukle() {
   s.video = s.video || {};       // videoId → {d, t, gun}  (video sonrası 5 soru)
   return s;
 }
-const kaydet = () => localStorage.setItem(ANAHTAR, JSON.stringify(S));
+function yerelYaz() { // tarayıcı yazamazsa (disk dolu vb.) bile internete gönderme sürsün
+  try { localStorage.setItem(ANAHTAR, JSON.stringify(ESIT ? Object.assign({}, S, { esit: ESIT }) : S)); } catch (e) { console.warn('yerel kayıt olmadı', e); }
+}
+const kaydet = () => { yerelYaz(); esitle(); };
+
+/* ---------- internetteki kasa (Yusuf 2026-12-28: kayıtlar kesinlikle kaybolmasın) ----------
+   Her işaret anında Supabase'e de yazılır (ozel.yolum_kayit; her hâl ozel.yolum_gecmis'te durur).
+   Tarayıcı silinirse açılışta kendiliğinden geri gelir. İki cihaz/pencere birbirini ezmez: üçlü birleştirme
+   (ESIT = son ortak hâl, S = buradaki, uzak = kasadaki); burada değişen kazanır, gerisi kasadan alınır. */
+const KASA = 'https://qcvpjdpqswyevjmhskyx.supabase.co/rest/v1/rpc/';
+const KASA_KAPI = 'sb_publishable_ivgTx4S7XM3p_S_NjvAGDw_R7eQkB7z'; // herkese açık kapı anahtarı; asıl anahtar şifreden üretilir
+let kasaAnahtar = null, esitIs = null, esitTekrar = false, esitZaman = null, esitHata = 0;
+const duzenli = x => Array.isArray(x) ? x.map(duzenli) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, duzenli(x[k])])) : x;
+const ayni = (a, b) => JSON.stringify(duzenli(a)) === JSON.stringify(duzenli(b));
+const duzNesne = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function birlestir(taban, bura, uzak, derin) {
+  const c = {};
+  for (const k of new Set([...Object.keys(uzak), ...Object.keys(bura)])) {
+    const v = derin(k) && duzNesne(bura[k]) && duzNesne(uzak[k]) ? birlestir(taban[k] || {}, bura[k], uzak[k], x => k === 'ayar' && x === 'sinav')
+      : ayni(bura[k], taban[k]) ? uzak[k] : bura[k];
+    if (v !== undefined) c[k] = v;
+  }
+  return c;
+}
+async function kasaCagir(ad, govde) {
+  if (!kasaAnahtar) {
+    const ham = new Uint8Array(await crypto.subtle.exportKey('raw', KEY)), ek = new TextEncoder().encode('yolum-kayit-v1');
+    const b = new Uint8Array(ham.length + ek.length); b.set(ham); b.set(ek, ham.length);
+    kasaAnahtar = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  const metin = JSON.stringify(Object.assign({ p_anahtar: kasaAnahtar }, govde));
+  const r = await fetch(KASA + ad, { method: 'POST', headers: { apikey: KASA_KAPI, 'Content-Type': 'application/json' }, body: metin,
+    keepalive: metin.length < 30000, signal: AbortSignal.timeout(15000) }); // keepalive: pencere hemen kapansa da gider
+  if (!r.ok) throw new Error('kasa ' + r.status);
+  return r.json();
+}
+async function esitTur(oku) {
+  let uzak = oku || !ESIT ? await kasaCagir('yolum_oku', {}) : null;
+  for (let i = 0; i < 20; i++) {
+    if (uzak) {
+      const u = tamamla(JSON.parse(JSON.stringify(uzak.veri || {}))), once = S;
+      S = tamamla(birlestir(ESIT ? ESIT.veri : tamamla({}), S, u, () => true));
+      ESIT = { surum: uzak.surum, veri: u }; yerelYaz();
+      if (!ayni(once, S)) kasadanCiz();
+    }
+    if (ayni(S, ESIT.veri)) return;
+    const giden = JSON.parse(JSON.stringify(S));
+    const c = await kasaCagir('yolum_yaz', { p_surum: ESIT.surum, p_veri: giden });
+    if (c.tamam) { ESIT = { surum: c.surum, veri: giden }; yerelYaz(); uzak = null; } else uzak = c;
+  }
+}
+function esitle(oku) {
+  if (!KEY || !S) return;
+  if (esitIs) { esitTekrar = true; return; }
+  clearTimeout(esitZaman);
+  esitIs = esitTur(oku).then(() => { const vardi = esitHata; esitHata = 0; if (vardi) kasadanCiz(); },
+    e => { console.warn('internete kaydedilemedi', e); esitHata++; if (esitHata === 2) kasadanCiz(); esitZaman = setTimeout(() => esitle(true), Math.min(60000, 3000 * 2 ** esitHata)); })
+    .finally(() => { esitIs = null; if (esitTekrar) { esitTekrar = false; if (!esitHata) esitle(); } });
+}
+// Kasadan yeni bilgi gelince ekranı tazele; soru, kart ya da video açıkken bölme
+function kasadanCiz() { if (D && !test && !oturum && gorunum !== 'ayarlar' && !document.querySelector('.cozum, .pdf-kat')) ciz(); }
+window.addEventListener('online', () => esitle(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) esitle(true); });
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function bildir(m) {
   const b = document.getElementById('bildirim'); b.textContent = m; b.classList.add('goster');
@@ -334,6 +401,7 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
     <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
     ${bosMu() ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
+    ${esitHata > 1 ? '<p class="alt-ayar">⚠️ Son işaretlerin henüz internete kaydolmadı</p>' : ''}
     <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
 }
 
@@ -843,7 +911,7 @@ document.addEventListener('change', e => {
   else if (t.dataset.act === 'yedekyukle' && t.files[0]) {
     const r = new FileReader();
     r.onload = () => { try { const v = JSON.parse(r.result); if (!v || typeof v !== 'object' || !v.ayar) throw 0;
-      localStorage.setItem(ANAHTAR, JSON.stringify(v)); S = durumYukle(); kaydet(); ciz(); bildir('Yedek yüklendi ✓'); } catch (x) { bildir('Bu dosya Yolum yedeği değil'); } };
+      delete v.esit; localStorage.setItem(ANAHTAR, JSON.stringify(v)); S = durumYukle(); kaydet(); ciz(); bildir('Yedek yüklendi ✓'); } catch (x) { bildir('Bu dosya Yolum yedeği değil'); } };
     r.readAsText(t.files[0]);
   }
 });
@@ -886,7 +954,8 @@ function ac(veri) {
   D = veri; sonGunKayit = bugun();
   document.getElementById('kilit').classList.add('gizli');
   document.getElementById('uygulama').classList.remove('gizli');
-  ciz();
+  ciz(); esitle(true);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   setTimeout(() => sorulariOnbellegeAl().catch(() => {}), 3000);
 }
 (async function bas() {
