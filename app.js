@@ -302,9 +302,10 @@ const soruCozuldu = (id, no) => D.konular.some(k => k.ders === id && k.sorular.s
 const VIDEO_SAYILIR = { fiz: 1 }; // fizikte izlenen konu videoları da ilerletir, 1 görev ≈ 12 dk (Yusuf 2026-12-29); matematikte sadece sorular
 function dersIlerleme(id) {
   if (SADECE_HOCA[id]) {
-    const l = sayilanSorular(id), vs = VIDEO_SAYILIR[id] ? anaGorevler(id) : [], topla = a => a.reduce((t, x) => t + gorevSay(x.id), 0);
-    const biten = l.filter(q => soruCozuldu(id, q.no)).length + topla(vs.filter(x => S.bitti[x.id])), toplam = l.length + topla(vs);
-    return { biten, toplam, oran: toplam ? biten / toplam : 0, birim: vs.length ? 'görev' : 'soru' };
+    // videolar toplam dakikasıyla sayılır (kısa parça = az, uzun video = çok); 12 dk = 1 görev
+    const l = sayilanSorular(id), vs = VIDEO_SAYILIR[id] ? anaGorevler(id) : [], pay = a => a.reduce((t, x) => t + D.gh[x.id].d, 0) / GOREV_DK;
+    const soru = l.filter(q => soruCozuldu(id, q.no)).length, izlenen = pay(vs.filter(x => S.bitti[x.id])), hepsi = pay(vs), tum = l.length + hepsi;
+    return { biten: soru + Math.round(izlenen), toplam: l.length + Math.round(hepsi), oran: tum ? (soru + izlenen) / tum : 0, birim: vs.length ? 'görev' : 'soru' };
   }
   const ana = anaGorevler(id), toplam = ana.reduce((t, x) => t + gorevSay(x.id), 0), yapilan = ana.reduce((t, x) => t + gorevSay(x.id) * adimOran(x.id), 0);
   return { biten: Math.floor(yapilan + 1e-9), toplam, birim: 'görev', oran: toplam ? yapilan / toplam : 0 };
