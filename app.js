@@ -348,7 +348,7 @@ function dersIlerleme(id) {
 }
 function genelIlerleme() {
   let b = 0, t = 0;
-  SAYISAL().forEach(id => { const p = dersIlerleme(id); t += p.toplam; b += p.toplam * p.oran; }); // dersin ağırlığı = görev sayısı
+  sinavKalan(SAYISAL()).forEach(id => { const p = dersIlerleme(id); t += p.toplam; b += p.toplam * p.oran; }); // dersin ağırlığı = görev sayısı
   return t ? b / t : 0;
 }
 
@@ -376,7 +376,7 @@ function gorevSatiri(id) { // [✓ Video] [✓ Sorular]   [▶ Video] [📝 Soru
 
 /* ---------- Bütün yol ---------- */
 function denemeSeridi() {
-  return SAYISAL().map(id => {
+  return sinavKalan(SAYISAL()).map(id => {
     const dn = denemeDurumu(id); if (!dn || !dn.hazir) return '';
     const n = Math.min(DENEME_EN_COK, dn.biten.reduce((s, k) => s + k.sorular.length, 0));
     return `<div class="duyuru" style="--renk:${renk(id)}"><span>🧪 <b>${esc(dersAdi(id))} ara denemesi hazır</b> · bitirdiğin ${dn.biten.length} konudan ${n} soru</span>
@@ -394,7 +394,7 @@ function hedefOran(g) {
 // Son günün sayısı = ders kutularındaki kalanların toplamı; aradaki günler ilerleme yüzdesine göre paylaştırılır
 function kalanGorev(h, oran) {
   if (oran >= h - 1e-9) return 0;
-  const kalan = SAYISAL().reduce((t, id) => { const p = dersIlerleme(id); return t + p.toplam - p.biten; }, 0);
+  const kalan = sinavKalan(SAYISAL()).reduce((t, id) => { const p = dersIlerleme(id); return t + p.toplam - p.biten; }, 0);
   return Math.max(1, Math.ceil(kalan * (h - oran) / (1 - oran) - 1e-9));
 }
 function hedefGunler(g) {
@@ -413,16 +413,41 @@ function sayisalCubuk(g) {
   const oran = genelIlerleme(), h = hedefOran(g), yuzde = Math.round(100 * oran);
   const ust = `<div class="gc-ust"><span>Sayısal ilerleme</span><b>%${yuzde}</b></div>`, dolu = `<div class="cubuk"><i style="width:${yuzde}%"></i></div>`;
   if (h === null) return `<div class="genel-cubuk">${ust}${dolu}</div>`;
-  const hy = Math.round(100 * h), fark = oran < h ? -kalanGorev(h, oran) : Math.round((oran - h) * SAYISAL().reduce((t, id) => t + dersIlerleme(id).toplam, 0));
+  const hy = Math.round(100 * h), fark = oran < h ? -kalanGorev(h, oran) : Math.round((oran - h) * sinavKalan(SAYISAL()).reduce((t, id) => t + dersIlerleme(id).toplam, 0));
   const noktalar = hedefGunler(g).slice(1).map(x => `<span class="hedef-nokta ${oran >= x.h - 1e-9 ? 'gecti' : ''}" style="left:${100 * x.h}%"></span>`).join('');
   const soz = oran >= 1 ? '🏆 Hepsi bitti, helal olsun!' : fark > 0 ? `🔥 <b>${fark} görev öndesin</b>, böyle devam!`
     : fark < 0 ? `💪 Çizgiye <b>${-fark} görev</b> kaldı, yetişirsin!` : '🎯 <b>Tam olman gereken yerdesin!</b>';
   return `<div class="genel-cubuk hedefli ${oran >= h ? 'onde' : 'geride'}">${ust}<div class="hedef-yol">${dolu}${noktalar}<span class="hedef-cizgi" style="left:${hy}%"></span></div>
       <div class="hedef-ad" style="--h:${h}"><span>📍 Bugün burada olmalısın · %${hy}</span></div><div class="hedef-soz">${soz}</div>${hedefYolu(g, oran)}</div>`;
 }
+// Sınav sırası (Yusuf 2026-12-31): bütün sınavlar gün gün; İngilizce sadece burada görünür (dersi yok).
+// Sınav başladıktan 1 saat sonra "bitti" sayılır ve siteden kalkar. Telafi: Ayarlar'dan tarih değişince sınav yeniden açılır (saati bilinmediği için yazılmaz, o gün 16.00'da biter)
+const SINAV_TAKVIM = { fiz: ['2027-01-04', '09.50'], bio: ['2027-01-05', '09.50'], inkilap: ['2027-01-05', '11.30'], kim: ['2027-01-07', '09.50'], din: ['2027-01-08', '09.50'], edebiyat: ['2027-01-08', '11.30'], ing: ['2027-01-11', '09.50'], mat: ['2027-01-12', '09.50'] };
+const sinavTarihi = id => S.ayar.sinav[id] || (SINAV_TAKVIM[id] || [])[0] || '';
+const sinavSaati = id => { const t = SINAV_TAKVIM[id]; return t && t[0] === sinavTarihi(id) ? t[1] : ''; };
+const sinavBitti = (id, simdi = new Date()) => { const x = sinavTarihi(id); if (!x) return false; const h = sinavSaati(id);
+  return simdi >= new Date(new Date(`${x}T${h ? h.replace('.', ':') : '15:00'}:00`).getTime() + 3600000); };
+const sinavAnahtar = id => sinavTarihi(id) + (sinavSaati(id) || '15.00');
+const sinavaGore = l => [...l].sort((a, b) => sinavAnahtar(a).localeCompare(sinavAnahtar(b)));
+const sinavAdi = id => id === 'ing' ? 'İngilizce' : kisaAd(id), sinavEmoji = id => id === 'ing' ? '🇬🇧' : dersEmoji(id);
+const sinavKalan = l => sinavaGore(l.filter(id => !sinavBitti(id))); // biten ders sitede hiç görünmez (Yusuf 2026-12-31); kaydı silinmez
+function sinavSirasi(g) {
+  const gunler = {}; sinavKalan(Object.keys(SINAV_TAKVIM)).forEach(id => { const x = sinavTarihi(id); (gunler[x] = gunler[x] || []).push(id); });
+  const l = Object.keys(gunler).sort(); if (!l.length) return '';
+  return `<div class="sinav-sira" style="--n:${l.length}">${l.map((x, i) => { const t = new Date(x + 'T12:00:00'), f = gunFarki(g, x);
+    return `<div class="ss-gun ${i ? '' : 'sira'}">
+      <div class="ss-bas"><b>${t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</b><small>${t.toLocaleDateString('tr-TR', { weekday: 'long' })}</small>
+      <span>${f === 0 ? 'Bugün' : f === 1 ? 'Yarın' : `${f} gün`}</span></div>
+      <div class="ss-ders">${gunler[x].map(id => { const ic = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaati(id)}</small>`;
+        return id === 'ing' ? `<div class="ss-sinav">${ic}</div>` : `<button class="ss-sinav" data-act="git" data-g="${id}">${ic}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+}
+// Ana ekran açık dururken sınav bitince ders kendiliğinden kalksın
+let sinavIz = ''; const sinavIzi = () => bugun() + Object.keys(SINAV_TAKVIM).filter(id => sinavBitti(id)).join();
+setInterval(() => { if (sinavIz && document.querySelector('.yolum-bas') && sinavIzi() !== sinavIz) ciz(); }, 60000);
 function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
-  for (const x of Object.values(S.ayar.sinav)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
+  sinavIz = sinavIzi();
+  for (const x of Object.keys(SINAV_TAKVIM).filter(id => !sinavBitti(id)).map(sinavTarihi)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
   // Her dersin kendi sınavına kalan gün (Yusuf 2026-12-21)
   const gunRozet = id => { const x = S.ayar.sinav[id]; if (!x) return ''; const f = gunFarki(g, x);
     if (f < 0) return '<span class="gun-rozet bitti"><b>✓</b><small>bitti</small></span>';
@@ -435,13 +460,14 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   return `<section class="yolum-bas">
       <h1>Yolum</h1>
       ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
-      ${sayisalCubuk(g)}
+      ${sinavSirasi(g)}
+      ${sinavKalan(SAYISAL()).length ? sayisalCubuk(g) : ''}
     </section>
     ${denemeSeridi()}
-    <h3 class="genel-baslik">Evde · video + soru</h3>
-    <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = p.toplam - p.biten; return kutu(id, `${k ? `${k} ${p.birim} kaldı` : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
-    <h3 class="genel-baslik">Okulda · özet + kart</h3>
-    <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
+    ${sinavKalan(SAYISAL()).length ? '<h3 class="genel-baslik">Evde · video + soru</h3>' : ''}
+    <div class="genel-izgara">${sinavKalan(SAYISAL()).map(id => { const p = dersIlerleme(id); const k = p.toplam - p.biten; return kutu(id, `${k ? `${k} ${p.birim} kaldı` : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
+    ${sinavKalan(SOZEL).length ? '<h3 class="genel-baslik">Okulda · özet + kart</h3>' : ''}
+    <div class="genel-izgara">${sinavKalan(SOZEL).map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
     ${bosMu() && YEREL === ANAHTAR ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
     ${esitHata > 1 ? '<p class="alt-ayar">⚠️ Son işaretlerin henüz internete kaydolmadı</p>' : ''}
     <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
@@ -879,11 +905,11 @@ function gorevDegistir(id) {
 
 /* ---------- Ayarlar ---------- */
 function ayarlarCiz() { // sadece sınav tarihleri (Yusuf 2026-12-17)
-  const a = S.ayar; const tum = [...SAYISAL(), ...SOZEL];
+  const tum = [...SAYISAL(), ...SOZEL, 'ing'];
   return `<section class="ders-bas"><div><h1>⚙︎ Ayarlar</h1></div></section>
   <div class="ayar">
     <h3>Sınav tarihleri</h3>
-    <div class="grup">${tum.map(id => `<label class="sat"><span>${dersEmoji(id)} ${esc(kisaAd(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${a.sinav[id]}"></label>`).join('')}</div></div>`;
+    <div class="grup">${tum.map(id => `<label class="sat"><span>${sinavEmoji(id)} ${esc(sinavAdi(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${sinavTarihi(id)}"></label>`).join('')}</div></div>`;
 }
 
 /* ---------- ana çizim ---------- */
