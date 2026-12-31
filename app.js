@@ -178,12 +178,21 @@ function veriHazirla(ham) {
     k.gorevler = k.gorevler.filter(id => gh[id]);
     konu[k.id] = k; k.gorevler.forEach(id => gk[id] = k.id);
   });
-  return { gorev, sozel, deste, gh, ders: Object.fromEntries(gorev.dersler.map(d => [d.id, d])), konular, konu, gk };
+  return { kisisel: ham.kisisel, gorev, sozel, deste, gh, ders: Object.fromEntries(gorev.dersler.map(d => [d.id, d])), konular, konu, gk };
 }
 /* ---------- hesaplar (Yusuf 2026-12-31: arkadaşı da kendi hesabıyla kullansın) ----------
    İçerik anahtarı (KEY) herkeste aynı; ilerlemenin anahtarı (kasaAnahtar) kişiye özel ve kişinin şifresinden üretilir.
    Yusuf: sadece şifre. Diğerleri: e-posta + şifre; içerik anahtarını giriş yapınca kasadan alırlar (yolum_giris).
    Hesap açmak davet bağlantısı ister (#davet=…, tek kullanımlık). Şifrenin kendisi internete hiç gitmez. */
+// 1. yazılı notları (Yusuf 2026-12-31): sadece Yusuf'un kişisel anahtarıyla açılır; ikinci hesapta açılmaz, hiç görünmez
+let NOTLAR = {};
+async function kisiselAc(p) {
+  NOTLAR = {}; if (!p || !kasaAnahtar) return;
+  try {
+    const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('yolum-kisisel-v1:' + kasaAnahtar)), 'AES-GCM', false, ['decrypt']);
+    NOTLAR = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, k, b64(p.ct)))).notlar || {}; kasadanCiz();
+  } catch (e) { /* başka hesap */ }
+}
 const KISI_KAYIT = 'yolum-kisi', MOD_KAYIT = 'yolum-giris-turu';
 const onalti = u => [...new Uint8Array(u)].map(x => x.toString(16).padStart(2, '0')).join('');
 async function kisiAnahtari(sifre, tuz) {
@@ -392,7 +401,7 @@ const sinavAdi = id => id === 'ing' ? 'İngilizce' : kisaAd(id), sinavEmoji = id
 const sinavKalan = l => sinavaGore(l.filter(id => !sinavBitti(id))); // biten ders sitede hiç görünmez (Yusuf 2026-12-31); kaydı silinmez
 // Ders kutusu artık sınav sırasının içinde (Yusuf 2026-12-31: "iki yerde olmasın"): kalan iş + kaç yapıldı + yüzde
 function sinavKarti(id) {
-  const bas = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaatYazi(id)}</small>`;
+  const bas = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaatYazi(id)}</small>${NOTLAR[id] ? `<span class="ss-not">1. yazılı: <b>${esc(NOTLAR[id])}</b></span>` : ''}`;
   if (id === 'ing') return `<div class="ss-sinav">${bas}</div>`;
   let biten, toplam, oran, birim;
   if (D.sozel[id]) { const ks = D.sozel[id].kartlar; toplam = ks.length; biten = ks.filter(c => S.kart[c.id]).length; oran = biten / toplam; birim = 'kart'; }
@@ -405,8 +414,8 @@ function sinavKarti(id) {
 function sinavSirasi(g) {
   const gunler = {}; sinavKalan(Object.keys(SINAV_TAKVIM)).forEach(id => { const x = sinavTarihi(id); (gunler[x] = gunler[x] || []).push(id); });
   const l = Object.keys(gunler).sort(); if (!l.length) return '';
-  return `<div class="sinav-sira" style="--n:${l.length}">${l.map((x, i) => { const t = new Date(x + 'T12:00:00'), f = gunFarki(g, x);
-    return `<div class="ss-gun ${i ? '' : 'sira'}">
+  return `<div class="sinav-sira" style="--n:${l.length}">${l.map(x => { const t = new Date(x + 'T12:00:00'), f = gunFarki(g, x);
+    return `<div class="ss-gun">
       <div class="ss-bas"><b>${t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</b><small>${t.toLocaleDateString('tr-TR', { weekday: 'long' })}</small>
       <span>${f === 0 ? 'Bugün' : f === 1 ? 'Yarın' : `${f} gün`}</span></div>
       <div class="ss-ders">${gunler[x].map(sinavKarti).join('')}</div></div>`; }).join('')}</div>`;
@@ -975,7 +984,7 @@ function ac(veri) {
   D = veri; sonGunKayit = bugun();
   document.getElementById('kilit').classList.add('gizli');
   document.getElementById('uygulama').classList.remove('gizli');
-  ciz(); esitle(true);
+  ciz(); esitle(true); kisiselAc(D.kisisel);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   setTimeout(() => sorulariOnbellegeAl().catch(() => {}), 3000);
 }

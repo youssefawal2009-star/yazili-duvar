@@ -77,6 +77,14 @@ let pdf = 0;
 for (const k of veri.sorular.konular) for (const t of ['not', 'soru']) { const kf = `./kaynak/pdf/${k.id}-${t}.pdf`; if (existsSync(yol(kf))) { (k.pdf = k.pdf || {})[t] = await dosyaSifrele(kf, readFileSync(yol(kf))); pdf++; } }
 for (const f of readdirSync(yol('./s/'))) if (f.endsWith('.bin') && !yazilan.has(f)) unlinkSync(yol(`./s/${f}`)); // artık kullanılmayanlar
 
+// Sadece Yusuf'a ait bilgi (1. yazılı notları): içerik anahtarını ikinci hesap da bildiği için Yusuf'un kişisel anahtarıyla ayrıca şifrelenir (app.js kisiselAc)
+if (existsSync(yol('./kaynak/kisisel.json'))) {
+  const kod = t => new TextEncoder().encode(t), pb = await crypto.subtle.importKey('raw', kod(sifre.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  const kisi = Buffer.from(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: kod('yolum-kisi-v2:' + b64(tuz)), iterations: IT, hash: 'SHA-256' }, pb, 256)).toString('hex');
+  const ka = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', kod('yolum-kisisel-v1:' + kisi)), 'AES-GCM', false, ['encrypt']);
+  const kiv = crypto.getRandomValues(new Uint8Array(12));
+  veri.kisisel = { iv: b64(kiv), ct: b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: kiv }, ka, kod(JSON.stringify(oku('kisisel')))))) };
+}
 const iv = crypto.getRandomValues(new Uint8Array(12));
 const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, anahtar, new TextEncoder().encode(JSON.stringify(veri)));
 writeFileSync(yol('./veri.json'), JSON.stringify({ v: 1, it: IT, salt: b64(tuz), iv: b64(iv), ct: b64(new Uint8Array(ct)) }));
