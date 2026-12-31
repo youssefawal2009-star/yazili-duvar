@@ -346,12 +346,6 @@ function dersIlerleme(id) {
   const ana = anaGorevler(id), toplam = ana.reduce((t, x) => t + gorevSay(x.id), 0), yapilan = ana.reduce((t, x) => t + gorevSay(x.id) * adimOran(x.id), 0);
   return { biten: Math.floor(yapilan + 1e-9), toplam, birim: 'görev', oran: toplam ? yapilan / toplam : 0 };
 }
-function genelIlerleme() {
-  let b = 0, t = 0;
-  sinavKalan(SAYISAL()).forEach(id => { const p = dersIlerleme(id); t += p.toplam; b += p.toplam * p.oran; }); // dersin ağırlığı = görev sayısı
-  return t ? b / t : 0;
-}
-
 /* =================== GÖRÜNÜM =================== */
 function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Ayarlar kalksın)
   document.getElementById('ustBilgi').innerHTML = '';
@@ -382,43 +376,6 @@ function denemeSeridi() {
     return `<div class="duyuru" style="--renk:${renk(id)}"><span>🧪 <b>${esc(dersAdi(id))} ara denemesi hazır</b> · bitirdiğin ${dn.biten.length} konudan ${n} soru</span>
       <button class="btn" data-act="deneme" data-d="${id}">Başla</button></div>`;
   }).join('');
-}
-// "Burada olmalısın" işareti (Yusuf 2026-12-23): hiç video bitmemiş gibi 23 Aralık'ta 0'dan başlar, ilk sayısal sınavdan 2 gün önce %100 olur; her gün ilerler
-const HEDEF_BAS = '2026-12-23', HEDEF_PAY = 2;
-function hedefOran(g) {
-  const ilk = SAYISAL().map(id => S.ayar.sinav[id]).filter(Boolean).sort()[0]; if (!ilk || g > ilk) return null; // sınav başladıysa işaret kalkar
-  const n = gunFarki(HEDEF_BAS, gunEkle(ilk, -HEDEF_PAY)) + 1;
-  return n < 1 ? 1 : Math.min(1, Math.max(0, (gunFarki(HEDEF_BAS, g) + 1) / n));
-}
-// Bugünden son güne yol (Yusuf 2026-12-26): her günün işareti nerede, oraya varmak için kaç görev kaldı.
-// Son günün sayısı = ders kutularındaki kalanların toplamı; aradaki günler ilerleme yüzdesine göre paylaştırılır
-function kalanGorev(h, oran) {
-  if (oran >= h - 1e-9) return 0;
-  const kalan = sinavKalan(SAYISAL()).reduce((t, id) => { const p = dersIlerleme(id); return t + p.toplam - p.biten; }, 0);
-  return Math.max(1, Math.ceil(kalan * (h - oran) / (1 - oran) - 1e-9));
-}
-function hedefGunler(g) {
-  const l = [];
-  for (let x = g, h; (h = hedefOran(x)) !== null && l.length < 60; x = gunEkle(x, 1)) { l.push({ g: x, h }); if (h >= 1) break; }
-  return l;
-}
-function hedefYolu(g, oran) {
-  const l = hedefGunler(g); if (l.length < 2) return '';
-  const sira = l.findIndex(x => oran < x.h - 1e-9);
-  return `<div class="hedef-gunler">${l.map((x, i) => { const n = kalanGorev(x.h, oran); const t = new Date(x.g + 'T12:00:00');
-    const ad = i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : t.toLocaleDateString('tr-TR', { weekday: 'long' });
-    return `<div class="hg ${n ? '' : 'gecti'} ${i === sira ? 'sira' : ''}"><b>${ad}</b><small>${t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} · %${Math.round(100 * x.h)}</small><span>${n ? `<strong>${n}</strong> görev` : '✓ geçtin'}</span></div>`; }).join('')}</div>`;
-}
-function sayisalCubuk(g) {
-  const oran = genelIlerleme(), h = hedefOran(g), yuzde = Math.round(100 * oran);
-  const ust = `<div class="gc-ust"><span>Sayısal ilerleme</span><b>%${yuzde}</b></div>`, dolu = `<div class="cubuk"><i style="width:${yuzde}%"></i></div>`;
-  if (h === null) return `<div class="genel-cubuk">${ust}${dolu}</div>`;
-  const hy = Math.round(100 * h), fark = oran < h ? -kalanGorev(h, oran) : Math.round((oran - h) * sinavKalan(SAYISAL()).reduce((t, id) => t + dersIlerleme(id).toplam, 0));
-  const noktalar = hedefGunler(g).slice(1).map(x => `<span class="hedef-nokta ${oran >= x.h - 1e-9 ? 'gecti' : ''}" style="left:${100 * x.h}%"></span>`).join('');
-  const soz = oran >= 1 ? '🏆 Hepsi bitti, helal olsun!' : fark > 0 ? `🔥 <b>${fark} görev öndesin</b>, böyle devam!`
-    : fark < 0 ? `💪 Çizgiye <b>${-fark} görev</b> kaldı, yetişirsin!` : '🎯 <b>Tam olman gereken yerdesin!</b>';
-  return `<div class="genel-cubuk hedefli ${oran >= h ? 'onde' : 'geride'}">${ust}<div class="hedef-yol">${dolu}${noktalar}<span class="hedef-cizgi" style="left:${hy}%"></span></div>
-      <div class="hedef-ad" style="--h:${h}"><span>📍 Bugün burada olmalısın · %${hy}</span></div><div class="hedef-soz">${soz}</div>${hedefYolu(g, oran)}</div>`;
 }
 // Sınav sırası (Yusuf 2026-12-31): bütün sınavlar gün gün; İngilizce sadece burada görünür (dersi yok).
 // Sınav başladıktan 1 saat sonra "bitti" sayılır ve siteden kalkar. Telafi: Ayarlar'dan tarih değişince sınav yeniden açılır (saati bilinmediği için yazılmaz, o gün 16.00'da biter)
@@ -463,7 +420,6 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
       <h1>Yolum</h1>
       ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
       ${sinavSirasi(g)}
-      ${sinavKalan(SAYISAL()).length ? sayisalCubuk(g) : ''}
     </section>
     ${denemeSeridi()}
     ${bosMu() && YEREL === ANAHTAR ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
