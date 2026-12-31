@@ -413,12 +413,10 @@ function sinavSirasi(g) {
 let sinavIz = ''; const sinavIzi = () => bugun() + Object.keys(SINAV_TAKVIM).filter(id => sinavBitti(id)).join();
 setInterval(() => { if (sinavIz && document.querySelector('.yolum-bas') && sinavIzi() !== sinavIz) ciz(); }, 60000);
 function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
-  const g = bugun(); let en = null;
+  const g = bugun();
   sinavIz = sinavIzi();
-  for (const x of Object.keys(SINAV_TAKVIM).filter(id => !sinavBitti(id)).map(sinavTarihi)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
   return `<section class="yolum-bas">
       <h1>Yolum</h1>
-      ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
       ${sinavSirasi(g)}
     </section>
     ${denemeSeridi()}

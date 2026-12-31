@@ -291,12 +291,7 @@ main{padding:24px 32px 80px;min-width:0;width:100%;max-width:1100px;margin:0 aut
 .ders-bas .btn.ikinci{background:var(--kart);color:var(--yazi)}
 /* Yolum ana ekranı (2026-12-16) */
 .yolum-bas{background:var(--kart);border-radius:20px;padding:26px 28px 24px;box-shadow:var(--golge);margin-bottom:8px}
-.yolum-bas h1{font-size:30px;letter-spacing:-.02em;margin:0 0 14px}
-.geri-sayim{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:16px;margin-bottom:20px;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--turuncu,#F97316) 16%,var(--kart)),color-mix(in srgb,var(--mavi,#3B82F6) 12%,var(--kart)))}
-.gs-sayi{font-size:56px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.gs-yazi{display:flex;flex-direction:column;gap:3px;font-size:18px}
-.gs-yazi small{font-size:14px;color:var(--soluk)}
+.yolum-bas h1{font-size:clamp(44px,8vw,64px);font-weight:800;line-height:1.05;letter-spacing:-.035em;text-align:center;margin:4px 0 24px}
 .test-son .sag-tuslar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 /* Genel bakış kutuları */
 .alt-ayar{display:block;margin:36px auto 0;font-size:12.5px;color:var(--cok-soluk);padding:6px 10px;border-radius:8px}
@@ -421,7 +416,7 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .ders-yol.bitti .dy-ben{font-size:0}.ders-yol.bitti .dy-ben b{bottom:12px;color:var(--yesil)}.ders-yol.bitti .dy-cizgi i{background:var(--yesil)}
 
 /* Sınav sırası (2026-12-31) */
-.sinav-sira{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin:-6px 0 24px}
+.sinav-sira{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin:0}
 .ss-gun{display:flex;flex-direction:column;gap:8px;padding:12px 10px;border-radius:14px;background:var(--zemin);border:2px solid transparent}
 .ss-bas{display:flex;flex-direction:column;line-height:1.25}
 .ss-bas>b{font-size:16px} .ss-bas small{font-size:12.5px;color:var(--soluk)}
