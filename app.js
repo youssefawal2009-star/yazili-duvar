@@ -382,6 +382,8 @@ function denemeSeridi() {
 const SINAV_TAKVIM = { fiz: ['2027-01-04', '09.50'], bio: ['2027-01-05', '09.50'], inkilap: ['2027-01-05', '11.30'], kim: ['2027-01-07', '09.50'], din: ['2027-01-08', '09.50'], edebiyat: ['2027-01-08', '11.30'], ing: ['2027-01-11', '09.50'], mat: ['2027-01-12', '09.50'] };
 const sinavTarihi = id => S.ayar.sinav[id] || (SINAV_TAKVIM[id] || [])[0] || '';
 const sinavSaati = id => { const t = SINAV_TAKVIM[id]; return t && t[0] === sinavTarihi(id) ? t[1] : ''; };
+const DERS_NO = { '09.50': '2. ders', '11.30': '4. ders' }; // saatin yanında kaçıncı ders olduğu yazar (Yusuf 2026-12-31)
+const sinavSaatYazi = id => { const h = sinavSaati(id); return DERS_NO[h] ? `${h} · ${DERS_NO[h]}` : h; };
 const sinavBitti = (id, simdi = new Date()) => { const x = sinavTarihi(id); if (!x) return false; const h = sinavSaati(id);
   return simdi >= new Date(new Date(`${x}T${h ? h.replace('.', ':') : '15:00'}:00`).getTime() + 3600000); };
 const sinavAnahtar = id => sinavTarihi(id) + (sinavSaati(id) || '15.00');
@@ -390,7 +392,7 @@ const sinavAdi = id => id === 'ing' ? 'İngilizce' : kisaAd(id), sinavEmoji = id
 const sinavKalan = l => sinavaGore(l.filter(id => !sinavBitti(id))); // biten ders sitede hiç görünmez (Yusuf 2026-12-31); kaydı silinmez
 // Ders kutusu artık sınav sırasının içinde (Yusuf 2026-12-31: "iki yerde olmasın"): kalan iş + kaç yapıldı + yüzde
 function sinavKarti(id) {
-  const bas = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaati(id)}</small>`;
+  const bas = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaatYazi(id)}</small>`;
   if (id === 'ing') return `<div class="ss-sinav">${bas}</div>`;
   let biten, toplam, oran, birim;
   if (D.sozel[id]) { const ks = D.sozel[id].kartlar; toplam = ks.length; biten = ks.filter(c => S.kart[c.id]).length; oran = biten / toplam; birim = 'kart'; }
@@ -858,10 +860,10 @@ function gorevDegistir(id) {
 /* ---------- Ayarlar ---------- */
 function ayarlarCiz() { // sadece sınav tarihleri (Yusuf 2026-12-17)
   const tum = [...SAYISAL(), ...SOZEL, 'ing'];
-  return `<section class="ders-bas"><div><h1>⚙︎ Ayarlar</h1></div></section>
+  return `<section class="ders-bas ayar-bas"><div><h1>Ayarlar</h1></div></section>
   <div class="ayar">
     <h3>Sınav tarihleri</h3>
-    <div class="grup">${tum.map(id => `<label class="sat"><span>${sinavEmoji(id)} ${esc(sinavAdi(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${sinavTarihi(id)}"></label>`).join('')}</div></div>`;
+    <div class="ayar-izgara">${tum.map(id => `<label class="sat"><span>${sinavEmoji(id)} ${esc(sinavAdi(id))}</span><input class="alan" type="date" data-sinav="${id}" value="${sinavTarihi(id)}"></label>`).join('')}</div></div>`;
 }
 
 /* ---------- ana çizim ---------- */
