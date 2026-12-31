@@ -355,6 +355,14 @@ function dersIlerleme(id) {
   const ana = anaGorevler(id), toplam = ana.reduce((t, x) => t + gorevSay(x.id), 0), yapilan = ana.reduce((t, x) => t + gorevSay(x.id) * adimOran(x.id), 0);
   return { biten: Math.floor(yapilan + 1e-9), toplam, birim: 'görev', oran: toplam ? yapilan / toplam : 0 };
 }
+// Ana ekran kartında kalan iş (Yusuf 2026-12-31): fizik, kimya, biyoloji = görev + soru; matematik = sadece soru.
+// Burada görev = izlenmemiş videolar (12 dk ≈ 1 görev); sorular ayrıca yazıldığı için göreve katılmaz
+function kalanIs(id) {
+  const ana = anaGorevler(id), dk = id === 'mat' ? 0 : ana.filter(x => !S.bitti[x.id]).reduce((t, x) => t + x.d, 0);
+  const soru = SADECE_HOCA[id] ? sayilanSorular(id).filter(q => !soruCozuldu(id, q.no)).length
+    : new Set(ana.filter(x => soruluVideo(x.id) && !S.video[x.id]).flatMap(x => videoSorulari(x.id)).filter(q => S.soru[q.id] === undefined).map(q => q.id)).size;
+  return [[dk ? Math.max(1, Math.round(dk / GOREV_DK)) : 0, 'görev'], [soru, 'soru']].filter(x => x[0]);
+}
 /* =================== GÖRÜNÜM =================== */
 function ustCiz() { // üst sağ boş (Yusuf 2026-12-16: kum saati, Kartlar, Ayarlar kalksın)
   document.getElementById('ustBilgi').innerHTML = '';
@@ -400,17 +408,19 @@ const sinavaGore = l => [...l].sort((a, b) => sinavAnahtar(a).localeCompare(sina
 const sinavAdi = id => id === 'ing' ? 'İngilizce' : kisaAd(id), sinavEmoji = id => id === 'ing' ? '🇬🇧' : dersEmoji(id);
 const sinavKalan = l => sinavaGore(l.filter(id => !sinavBitti(id))); // biten ders sitede hiç görünmez (Yusuf 2026-12-31); kaydı silinmez
 // Ders kutusu artık sınav sırasının içinde (Yusuf 2026-12-31: "iki yerde olmasın"): kalan iş + kaç yapıldı + yüzde
-function sinavKarti(id) {
-  const bas = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaatYazi(id)}</small>${NOTLAR[id] ? `<span class="ss-not">1. yazılı: <b>${esc(NOTLAR[id])}</b></span>` : ''}`;
-  if (id === 'ing') return `<div class="ss-sinav">${bas}</div>`;
-  let biten, toplam, oran, birim;
-  if (D.sozel[id]) { const ks = D.sozel[id].kartlar; toplam = ks.length; biten = ks.filter(c => S.kart[c.id]).length; oran = biten / toplam; birim = 'kart'; }
-  else { const p = dersIlerleme(id); ({ biten, toplam, oran, birim } = p); }
-  const k = toplam - biten;
-  return `<button class="ss-sinav" data-act="git" data-g="${id}" style="--renk:${renk(id)}">${bas}
-    <span class="ss-is"><span class="ss-kalan">${k ? `<strong>${k}</strong> ${birim} kaldı` : '✓ Hepsi bitti'}</span>
-      <span class="ss-cubuk"><u style="width:${100 * oran}%"></u></span><span class="ss-sayi"><span>${biten}/${toplam}</span><span>%${Math.round(100 * oran)}</span></span></span></button>`;
+function sinavKarti(id) { // sade kart, yazılar ortalı (Yusuf 2026-12-31: renkli/süslü istemiyor)
+  let alt = '<span class="ss-kalan">Henüz veri yok</span>';
+  if (id !== 'ing') {
+    let kalan, oran;
+    if (D.sozel[id]) { const ks = D.sozel[id].kartlar, biten = ks.filter(c => S.kart[c.id]).length; oran = biten / ks.length; kalan = oran < 1 ? [[ks.length - biten, 'kart']] : []; }
+    else { oran = dersIlerleme(id).oran; kalan = kalanIs(id); }
+    alt = `<span class="ss-cubuk"><u style="width:${100 * oran}%"></u></span><span class="ss-kalan">${kalan.map(([n, ad]) => `${n} ${ad} kaldı`).join('<br>') || '✓ Hepsi bitti'}</span>`;
+  }
+  return `<button class="ss-sinav" data-act="git" data-g="${id}"><b>${sinavEmoji(id)} ${esc(sinavAdi(id))}</b>
+    <small>${sinavSaatYazi(id)}</small>${NOTLAR[id] ? `<small>1. yazılı: ${esc(NOTLAR[id])}</small>` : ''}${alt}</button>`;
 }
+// İngilizce'nin içeriği yok; öteki dersler gibi açılır, boş sayfa görünür (Yusuf 2026-12-31)
+const ingCiz = () => '<section class="ders-bas"><div><h1>🇬🇧 İngilizce</h1></div></section><div class="veri-yok"><i>📭</i><b>Henüz veri yok</b></div>';
 function sinavSirasi(g) {
   const gunler = {}; sinavKalan(Object.keys(SINAV_TAKVIM)).forEach(id => { const x = sinavTarihi(id); (gunler[x] = gunler[x] || []).push(id); });
   const l = Object.keys(gunler).sort(); if (!l.length) return '';
@@ -884,6 +894,7 @@ function ciz() {
   else if (gorunum === 'ayarlar') h = ayarlarCiz();
   else if (D.ders[gorunum]) h = sayisalCiz(gorunum);
   else if (D.sozel[gorunum]) h = sozelCiz(gorunum);
+  else if (gorunum === 'ing') h = ingCiz();
   else { gorunum = 'yol'; h = yolCiz(); }
   if (gorunum === 'kartlar' && secilenDeste !== 'hepsi') h = `<button class="geri" data-act="git" data-g="${secilenDeste}">← ${esc(kisaAd(secilenDeste))}</button>` + h;
   else if (gorunum !== 'yol') h = '<button class="geri" data-act="git" data-g="yol">← Yolum</button>' + h; // sol panel yok (Yusuf 2026-12-16): ana ekrana dönüş
