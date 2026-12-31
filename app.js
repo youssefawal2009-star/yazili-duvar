@@ -700,7 +700,7 @@ function hocaKonular(dersId) {
     const sv = k.sinav || {}, yazi = sv.yazi || (sv.n ? `Sınavda ${sv.n} soru` : ''), acik = !!videoAcik[k.id]; // başlık altında açıklama yok, sadece soru sayısı (Yusuf 2026-12-26)
     const pdf = k.pdf && l.length ? `<button data-act="konupdf" data-k="${k.id}" data-t="not">📌 Önemli notlar</button><button data-act="konupdf" data-k="${k.id}" data-t="soru">🖨️ ${l.filter(q => !q.az).length * (1 + BENZER_SAYI)} soruyu yazdır</button>` : '';
     const vid = v.length ? `<button class="video-tus" data-act="videoac" data-k="${k.id}" aria-expanded="${acik}">🎬 Videolar ${acik ? '▴' : '▾'}</button>` : '';
-    return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${yazi ? `<b class="hoca-sinav">📝 ${esc(yazi)}</b>` : ''}</div>${pdf || vid ? `<div class="hoca-pdf">${pdf}${vid}</div>` : ''}${vid && acik ? `<div class="konu-video">${v.map(x => gorevSatiri(x)).join('')}</div>` : ''}${l.length ? `<div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''}</div>`; }).join('');
+    return `<div class="konu hoca" style="--renk:${renk(dersId)}"><div class="hoca-bas"><h3>${esc(k.ad)}</h3>${yazi ? `<b class="hoca-sinav">${sv.yazi ? '⭐' : '📝'} ${esc(yazi)}</b>` : ''}</div>${pdf || vid ? `<div class="hoca-pdf">${pdf}${vid}</div>` : ''}${vid && acik ? `<div class="konu-video">${v.map(x => gorevSatiri(x)).join('')}</div>` : ''}${l.length ? `<div class="hoca-izgara">${l.map(tus).join('')}</div>` : ''}</div>`; }).join('');
 }
 // Konu PDF'i (Yusuf 2026-12-23): tek dokunuş → bilgisayarda yazdırma penceresi (oradan PDF de kaydedilir), telefonda paylaş ekranı (Yazdır / Dosyalar'a Kaydet)
 const DOKUNMATIK = () => matchMedia('(pointer:coarse)').matches;
