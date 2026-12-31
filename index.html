@@ -8,23 +8,25 @@
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#F6F4EF">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png?v=75">
-<link rel="apple-touch-icon" href="icon-192.png?v=75">
-<link rel="stylesheet" href="style.css?v=75">
+<link rel="icon" href="icon-192.png?v=76">
+<link rel="apple-touch-icon" href="icon-192.png?v=76">
+<link rel="stylesheet" href="style.css?v=76">
 </head>
 <body>
 <div class="kilit" id="kilit">
   <form class="kilit-kutu" id="kilitForm" autocomplete="on">
     <img src="icon-192.png" alt="">
     <h1>Yolum</h1>
-    <p class="soluk">Devam etmek için şifreni gir.</p>
-    <input type="text" name="username" value="yazili-duvari" autocomplete="username" hidden>
+    <p class="soluk" id="kilitYazi">Devam etmek için şifreni gir.</p>
+    <div class="sifre-sat" id="epostaSat" hidden><input type="text" id="eposta" name="username" value="yazili-duvari" placeholder="E-posta" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
     <div class="sifre-sat">
       <input type="password" id="sifre" name="password" placeholder="Şifre" autocomplete="current-password" autofocus>
       <button type="submit" aria-label="Aç"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </div>
+    <div class="sifre-sat" id="sifre2Sat" hidden><input type="password" id="sifre2" placeholder="Şifre tekrar" autocomplete="new-password"></div>
     <label class="hatirla"><input type="checkbox" id="hatirla" checked> Bu cihazda hatırla</label>
     <div class="kilit-hata" id="kilitHata"></div>
+    <button type="button" class="kilit-gec" id="kilitGec">E-posta ile gir</button>
   </form>
 </div>
 <div class="uygulama gizli" id="uygulama">
@@ -36,6 +38,6 @@
 </div>
 <div class="katman" id="katman"></div>
 <div id="bildirim" class="hud" role="status"></div>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 </body>
 </html>

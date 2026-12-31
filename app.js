@@ -14,7 +14,7 @@ const DENEME_EN_COK = 20;                   // ara denemede en fazla soru
 const VIDEO_SORU = 5;                       // her videodan sonra kaç soru (Yusuf 2026-12-16)
 
 const VARSAYILAN = {
-  sinav: { mat: '2027-01-04', fiz: '2027-01-04', kim: '2027-01-04', bio: '2027-01-04', edebiyat: '2027-01-04', din: '2027-01-04', inkilap: '2027-01-04' },
+  sinav: { mat: '2027-01-12', fiz: '2027-01-04', kim: '2027-01-07', bio: '2027-01-05', edebiyat: '2027-01-08', din: '2027-01-08', inkilap: '2027-01-05' },
   kap: 200,          // hafta içi evde kaç dakika (4 tur × 50 dk)
   tatilKap: 300,     // tatil günü
   tatiller: ['2027-01-01'],
@@ -25,6 +25,7 @@ const VARSAYILAN = {
 let D = null;         // içerik
 let S = null;         // ilerleme
 let ESIT = null;      // internetteki kasayla son ortak hâl {surum, veri}
+let YEREL = ANAHTAR;  // bu hesabın tarayıcıdaki kaydı (Yusuf: ANAHTAR; e-postalı hesap: ANAHTAR:<kimlik>)
 let KEY = null;       // açık anahtar (soru resimlerini çözmek için)
 let gorunum = 'yol';  // 'yol' | ders kimliği | 'kartlar' | 'ayarlar'
 let oturum = null;    // kart oturumu
@@ -48,7 +49,7 @@ const uzunTarih = k => { const d = tarih(k); return `${d.getDate()} ${AYLAR[d.ge
 /* ---------- durum ---------- */
 function durumYukle() {
   let s = null;
-  try { s = JSON.parse(localStorage.getItem(ANAHTAR)); } catch (e) { s = null; }
+  try { s = JSON.parse(localStorage.getItem(YEREL)); } catch (e) { s = null; }
   s = s || {};
   ESIT = s.esit || null; delete s.esit; // internetteki kasayla en son aynı olduğumuz hâl
   return tamamla(s);
@@ -70,7 +71,7 @@ function tamamla(s) {
   return s;
 }
 function yerelYaz() { // tarayıcı yazamazsa (disk dolu vb.) bile internete gönderme sürsün
-  try { localStorage.setItem(ANAHTAR, JSON.stringify(ESIT ? Object.assign({}, S, { esit: ESIT }) : S)); } catch (e) { console.warn('yerel kayıt olmadı', e); }
+  try { localStorage.setItem(YEREL, JSON.stringify(ESIT ? Object.assign({}, S, { esit: ESIT }) : S)); } catch (e) { console.warn('yerel kayıt olmadı', e); }
 }
 const kaydet = () => { yerelYaz(); esitle(); };
 
@@ -93,17 +94,23 @@ function birlestir(taban, bura, uzak, derin) {
   }
   return c;
 }
-async function kasaCagir(ad, govde) {
-  if (!kasaAnahtar) {
-    const ham = new Uint8Array(await crypto.subtle.exportKey('raw', KEY)), ek = new TextEncoder().encode('yolum-kayit-v1');
-    const b = new Uint8Array(ham.length + ek.length); b.set(ham); b.set(ek, ham.length);
-    kasaAnahtar = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
-  }
-  const metin = JSON.stringify(Object.assign({ p_anahtar: kasaAnahtar }, govde));
+async function kasaIste(ad, govde) {
+  const metin = JSON.stringify(govde);
   const r = await fetch(KASA + ad, { method: 'POST', headers: { apikey: KASA_KAPI, 'Content-Type': 'application/json' }, body: metin,
     keepalive: metin.length < 30000, signal: AbortSignal.timeout(15000) }); // keepalive: pencere hemen kapansa da gider
-  if (!r.ok) throw new Error('kasa ' + r.status);
+  if (!r.ok) throw Object.assign(new Error('kasa ' + r.status), { durum: r.status });
   return r.json();
+}
+async function kasaCagir(ad, govde) {
+  const g = Object.assign({ p_anahtar: kasaAnahtar }, govde);
+  try { return await kasaIste(ad, g); }
+  catch (e) { // Yusuf'un v76 öncesi kaydı: eski anahtar içerik anahtarından üretiliyordu → ilk açılışta kişisel anahtara taşınır
+    if ((e.durum !== 401 && e.durum !== 403) || YEREL !== ANAHTAR) throw e;
+    const ham = new Uint8Array(await crypto.subtle.exportKey('raw', KEY)), ek = new TextEncoder().encode('yolum-kayit-v1');
+    const b = new Uint8Array(ham.length + ek.length); b.set(ham); b.set(ek, ham.length);
+    await kasaIste('yolum_tasi', { p_eski: onalti(await crypto.subtle.digest('SHA-256', b)), p_yeni: kasaAnahtar });
+    return kasaIste(ad, g);
+  }
 }
 async function esitTur(oku) {
   let uzak = oku || !ESIT ? await kasaCagir('yolum_oku', {}) : null;
@@ -121,7 +128,7 @@ async function esitTur(oku) {
   }
 }
 function esitle(oku) {
-  if (!KEY || !S) return;
+  if (!KEY || !S || !kasaAnahtar) return;
   if (esitIs) { esitTekrar = true; return; }
   clearTimeout(esitZaman);
   esitIs = esitTur(oku).then(() => { const vardi = esitHata; esitHata = 0; if (vardi) kasadanCiz(); },
@@ -173,23 +180,52 @@ function veriHazirla(ham) {
   });
   return { gorev, sozel, deste, gh, ders: Object.fromEntries(gorev.dersler.map(d => [d.id, d])), konular, konu, gk };
 }
+/* ---------- hesaplar (Yusuf 2026-12-31: arkadaşı da kendi hesabıyla kullansın) ----------
+   İçerik anahtarı (KEY) herkeste aynı; ilerlemenin anahtarı (kasaAnahtar) kişiye özel ve kişinin şifresinden üretilir.
+   Yusuf: sadece şifre. Diğerleri: e-posta + şifre; içerik anahtarını giriş yapınca kasadan alırlar (yolum_giris).
+   Hesap açmak davet bağlantısı ister (#davet=…, tek kullanımlık). Şifrenin kendisi internete hiç gitmez. */
+const KISI_KAYIT = 'yolum-kisi', MOD_KAYIT = 'yolum-giris-turu';
+const onalti = u => [...new Uint8Array(u)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function kisiAnahtari(sifre, tuz) {
+  const kod = t => new TextEncoder().encode(t);
+  const ham = await crypto.subtle.importKey('raw', kod(sifre.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  return onalti(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: kod(tuz), iterations: 600000, hash: 'SHA-256' }, ham, 256));
+}
+function kisiKur(a, kisi) { // hepsi bir arada değişir: bir hesabın kaydı ötekine karışmasın
+  kasaAnahtar = kisi.a; YEREL = kisi.h ? `${ANAHTAR}:${kisi.h}` : ANAHTAR; KEY = a; S = durumYukle();
+}
+const kayitli = k => localStorage.getItem(k) || sessionStorage.getItem(k);
 async function kayitliAnahtarlaAc() {
-  const k = localStorage.getItem(ANAHTAR_KAYIT) || sessionStorage.getItem(ANAHTAR_KAYIT);
-  if (!k) return null;
+  const k = kayitli(ANAHTAR_KAYIT), kisi = kayitli(KISI_KAYIT);
+  if (!k || !kisi) return null; // v76 öncesinden kalan cihaz: şifre bir kez daha sorulur
   try {
     const a = await crypto.subtle.importKey('raw', b64(k), 'AES-GCM', true, ['decrypt']);
-    const v = veriHazirla(await coz(a, await paketAl())); KEY = a; return v;
-  } catch (e) { localStorage.removeItem(ANAHTAR_KAYIT); sessionStorage.removeItem(ANAHTAR_KAYIT); return null; }
+    const v = veriHazirla(await coz(a, await paketAl())); kisiKur(a, JSON.parse(kisi)); return v;
+  } catch (e) { for (const x of [ANAHTAR_KAYIT, KISI_KAYIT]) { localStorage.removeItem(x); sessionStorage.removeItem(x); } return null; }
+}
+async function kisiHatirla(a, kisi, hatirla) {
+  const d = hatirla ? localStorage : sessionStorage;
+  d.setItem(ANAHTAR_KAYIT, b64yaz(await crypto.subtle.exportKey('raw', a))); d.setItem(KISI_KAYIT, JSON.stringify(kisi));
+  localStorage.setItem(MOD_KAYIT, kisi.h ? 'giris' : 'sifre');
+  kisiKur(a, kisi);
 }
 async function sifreyleAc(sifre, hatirla) {
   const p = await paketAl();
   const a = await anahtarUret(sifre, p);
   const veri = veriHazirla(await coz(a, p)); // yanlış şifrede burada hata fırlar
-  KEY = a;
-  (hatirla ? localStorage : sessionStorage).setItem(ANAHTAR_KAYIT, b64yaz(await crypto.subtle.exportKey('raw', a)));
+  await kisiHatirla(a, { a: await kisiAnahtari(sifre, 'yolum-kisi-v2:' + p.salt), h: '' }, hatirla);
   return veri;
 }
-function kilitle() { localStorage.removeItem(ANAHTAR_KAYIT); sessionStorage.removeItem(ANAHTAR_KAYIT); location.reload(); }
+async function epostaylaAc(eposta, sifre, hatirla, davet) { // davet varsa hesap açar, yoksa giriş yapar
+  const p = await paketAl();
+  const kisi = { a: await kisiAnahtari(sifre, 'yolum-hesap-v1:' + eposta),
+    h: onalti(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(eposta))).slice(0, 12) };
+  const k = davet ? await kasaIste('yolum_kayit_ol', { p_davet: davet, p_eposta: eposta, p_anahtar: kisi.a }) : await kasaIste('yolum_giris', { p_anahtar: kisi.a });
+  const a = await crypto.subtle.importKey('raw', b64(k), 'AES-GCM', true, ['decrypt']);
+  const veri = veriHazirla(await coz(a, p));
+  await kisiHatirla(a, kisi, hatirla);
+  return veri;
+}
 const RESIM = new Map();
 // Soru resimleri (2026-12-21): okul ağı github.io'yu engelleyince sorular açılmıyordu (site önbellekten açılıyor ama
 // resimler önbellekte değildi). Artık: 1) kalıcı 'yolum-soru' önbelleği 2) kendi site 3) yedek adres raw.githubusercontent.
@@ -406,7 +442,7 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
     <div class="genel-izgara">${SAYISAL().map(id => { const p = dersIlerleme(id); const k = p.toplam - p.biten; return kutu(id, `${k ? `${k} ${p.birim} kaldı` : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
     <h3 class="genel-baslik">Okulda · özet + kart</h3>
     <div class="genel-izgara">${SOZEL.map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
-    ${bosMu() ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
+    ${bosMu() && YEREL === ANAHTAR ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
     ${esitHata > 1 ? '<p class="alt-ayar">⚠️ Son işaretlerin henüz internete kaydolmadı</p>' : ''}
     <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
 }
@@ -916,7 +952,7 @@ document.addEventListener('change', e => {
   else if (t.dataset.act === 'yedekyukle' && t.files[0]) {
     const r = new FileReader();
     r.onload = () => { try { const v = JSON.parse(r.result); if (!v || typeof v !== 'object' || !v.ayar) throw 0;
-      delete v.esit; localStorage.setItem(ANAHTAR, JSON.stringify(v)); S = durumYukle(); kaydet(); ciz(); bildir('Yedek yüklendi ✓'); } catch (x) { bildir('Bu dosya Yolum yedeği değil'); } };
+      delete v.esit; localStorage.setItem(YEREL, JSON.stringify(v)); S = durumYukle(); kaydet(); ciz(); bildir('Yedek yüklendi ✓'); } catch (x) { bildir('Bu dosya Yolum yedeği değil'); } };
     r.readAsText(t.files[0]);
   }
 });
@@ -968,14 +1004,41 @@ function ac(veri) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   const v = await kayitliAnahtarlaAc().catch(() => null);
   if (v) return ac(v);
-  const form = document.getElementById('kilitForm'); const hata = document.getElementById('kilitHata');
+  const el = id => document.getElementById(id);
+  const form = el('kilitForm'), hata = el('kilitHata'), eposta = el('eposta'), sifre = el('sifre'), tekrar = el('sifre2');
+  const davet = (location.hash.match(/davet=([\w-]+)/) || [])[1] || '';
+  let mod = 'sifre';
+  function modKur(m) { // sifre: Yusuf · giris: e-posta + şifre · kayit: davetle yeni hesap
+    mod = m; const ep = m !== 'sifre', yeni = m === 'kayit';
+    el('kilitYazi').textContent = yeni ? 'Hesabını oluştur.' : ep ? 'E-postan ve şifrenle gir.' : 'Devam etmek için şifreni gir.';
+    el('epostaSat').hidden = !ep; eposta.type = ep ? 'email' : 'text'; eposta.required = ep; eposta.value = ep ? '' : 'yazili-duvari';
+    (yeni ? el('sifre2Sat') : sifre.parentNode).append(form.querySelector('[type=submit]')); // ok tuşu hep son satırda
+    el('sifre2Sat').hidden = !yeni; tekrar.required = yeni; tekrar.value = '';
+    sifre.placeholder = yeni ? 'Şifre (en az 8 karakter)' : 'Şifre';
+    sifre.autocomplete = yeni ? 'new-password' : 'current-password';
+    el('kilitGec').textContent = m === 'sifre' ? 'E-posta ile gir' : yeni ? 'Hesabım var, giriş yap' : davet ? 'Hesap oluştur' : 'Sadece şifreyle gir';
+    hata.textContent = '';
+  }
+  el('kilitGec').addEventListener('click', () => { modKur(mod === 'sifre' || mod === 'kayit' ? 'giris' : davet ? 'kayit' : 'sifre'); (mod === 'sifre' ? sifre : eposta).focus(); });
+  const eskiTur = localStorage.getItem(MOD_KAYIT);
+  modKur(kayitli(ANAHTAR_KAYIT) ? 'sifre' : eskiTur || (davet ? 'kayit' : 'sifre'));
   form.addEventListener('submit', async e => {
-    e.preventDefault(); hata.textContent = 'Açılıyor…';
-    try { ac(await sifreyleAc(document.getElementById('sifre').value, document.getElementById('hatirla').checked)); }
-    catch (x) {
-      hata.textContent = x instanceof TypeError ? 'İnternet yok ya da dosya açılamadı.' : 'Şifre yanlış.';
-      form.classList.remove('salla'); void form.offsetWidth; form.classList.add('salla');
-      document.getElementById('sifre').select();
-    }
+    e.preventDefault();
+    const m = mod, olmadi = t => { hata.textContent = t; form.classList.remove('salla'); void form.offsetWidth; form.classList.add('salla'); };
+    if (m === 'kayit' && sifre.value.length < 8) { olmadi('Şifre en az 8 karakter olsun.'); return sifre.select(); }
+    if (m === 'kayit' && sifre.value !== tekrar.value) { olmadi('İki şifre aynı değil.'); return tekrar.select(); }
+    hata.textContent = 'Açılıyor…'; const tuslar = form.querySelectorAll('button'); tuslar.forEach(b => b.disabled = true);
+    try {
+      const hatirla = el('hatirla').checked;
+      const v = m === 'sifre' ? await sifreyleAc(sifre.value, hatirla) : await epostaylaAc(eposta.value.trim().toLowerCase(), sifre.value, hatirla, m === 'kayit' ? davet : '');
+      if (davet) history.replaceState(null, '', location.pathname);
+      ac(v);
+    } catch (x) {
+      const ag = x instanceof TypeError || x.name === 'TimeoutError' || x.durum >= 500;
+      olmadi(ag ? 'İnternet yok ya da dosya açılamadı.' : m === 'sifre' ? 'Şifre yanlış.'
+        : m === 'giris' ? 'E-posta ya da şifre yanlış.'
+        : x.durum === 409 ? 'Bu e-postanın hesabı var, giriş yap.' : x.durum === 401 || x.durum === 403 ? 'Bu davet kullanılmış. Hesabın varsa giriş yap.' : 'Hesap açılamadı, e-postanı kontrol et.');
+      sifre.select();
+    } finally { tuslar.forEach(b => b.disabled = false); }
   });
 })();

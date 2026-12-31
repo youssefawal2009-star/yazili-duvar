@@ -39,6 +39,9 @@ h1,h2,h3,p{margin:0}
 .sifre-sat input:focus{border-color:var(--mavi)}
 .sifre-sat button{width:46px;border-radius:10px;background:var(--yazi);display:grid;place-items:center}
 .sifre-sat svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.sifre-sat[hidden]{display:none}
+.sifre-sat:not([hidden]) + .sifre-sat{margin-top:0}
+.kilit-gec{margin-top:4px;font-size:14px;color:var(--mavi);padding:8px}
 .hatirla{font-size:13px;color:var(--soluk);display:inline-flex;gap:6px;align-items:center}
 .kilit-hata{min-height:20px;margin-top:8px;color:var(--kirmizi);font-size:13px}
 .salla{animation:salla .4s}
