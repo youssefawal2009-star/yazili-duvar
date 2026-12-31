@@ -445,10 +445,16 @@ body:has(#ses-cubuk:not([hidden])){padding-bottom:110px}
 .ss-bas{display:flex;flex-direction:column;line-height:1.25}
 .ss-bas>b{font-size:16px} .ss-bas small{font-size:12.5px;color:var(--soluk)}
 .ss-bas span{margin-top:4px;font-size:13px;font-weight:700;color:var(--soluk)}
-.ss-ders{display:flex;flex-direction:column;gap:6px}
-.ss-sinav{display:grid;grid-template-columns:auto 1fr;column-gap:7px;align-items:center;text-align:left;padding:7px 8px;border-radius:10px;background:var(--kart);line-height:1.25}
-.ss-sinav i{font-style:normal;font-size:17px;grid-row:span 2} .ss-sinav b{font-size:13.5px;overflow-wrap:anywhere} .ss-sinav small{font-size:12px;color:var(--soluk);font-variant-numeric:tabular-nums}
+.ss-ders{display:flex;flex-direction:column;gap:8px}
+.ss-sinav{display:grid;grid-template-columns:auto 1fr;column-gap:6px;align-items:center;text-align:left;padding:10px 9px;border-radius:11px;background:var(--kart);line-height:1.25;box-shadow:var(--golge)}
+button.ss-sinav:hover{transform:translateY(-1px)}
+.ss-sinav i{font-style:normal;font-size:17px;grid-row:span 2} .ss-sinav>b{font-size:13.5px;letter-spacing:-.01em} .ss-sinav>small{font-size:12.5px;color:var(--soluk);font-variant-numeric:tabular-nums}
+.ss-is{grid-column:1/-1;display:block;margin-top:9px;font-size:13px;font-variant-numeric:tabular-nums}
+.ss-kalan strong{font-size:18px}
+.ss-cubuk{display:block;height:6px;margin:6px 0 4px;border-radius:6px;background:var(--cizgi2);overflow:hidden} .ss-cubuk u{display:block;height:100%;border-radius:6px;background:var(--renk)}
+.ss-sayi{display:flex;justify-content:space-between;font-size:12.5px;color:var(--soluk)}
 .ss-gun.sira{border-color:#F97316;background:#FFF4EA} .ss-gun.sira .ss-bas span{color:#C2410C}
 @media(max-width:900px){.sinav-sira{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))}}
 @media(max-width:560px){.sinav-sira{grid-template-columns:1fr;gap:6px}.ss-gun{flex-direction:row;align-items:center;padding:8px 10px}
-  .ss-bas{flex:0 0 92px}.ss-bas span{margin-top:1px}.ss-ders{flex:1;min-width:0}.ss-sinav{grid-template-columns:auto 1fr auto}.ss-sinav i{grid-row:auto}}
+  .ss-bas{flex:0 0 78px}.ss-bas span{margin-top:1px}.ss-ders{flex:1;min-width:0}.ss-sinav{grid-template-columns:auto 1fr auto}.ss-sinav i{grid-row:auto}}
+@media(max-width:900px){.ss-sinav{padding:10px;column-gap:8px}.ss-sinav i{font-size:19px}.ss-sinav>b{font-size:15px}}

@@ -431,6 +431,18 @@ const sinavAnahtar = id => sinavTarihi(id) + (sinavSaati(id) || '15.00');
 const sinavaGore = l => [...l].sort((a, b) => sinavAnahtar(a).localeCompare(sinavAnahtar(b)));
 const sinavAdi = id => id === 'ing' ? 'İngilizce' : kisaAd(id), sinavEmoji = id => id === 'ing' ? '🇬🇧' : dersEmoji(id);
 const sinavKalan = l => sinavaGore(l.filter(id => !sinavBitti(id))); // biten ders sitede hiç görünmez (Yusuf 2026-12-31); kaydı silinmez
+// Ders kutusu artık sınav sırasının içinde (Yusuf 2026-12-31: "iki yerde olmasın"): kalan iş + kaç yapıldı + yüzde
+function sinavKarti(id) {
+  const bas = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaati(id)}</small>`;
+  if (id === 'ing') return `<div class="ss-sinav">${bas}</div>`;
+  let biten, toplam, oran, birim;
+  if (D.sozel[id]) { const ks = D.sozel[id].kartlar; toplam = ks.length; biten = ks.filter(c => S.kart[c.id]).length; oran = biten / toplam; birim = 'kart'; }
+  else { const p = dersIlerleme(id); ({ biten, toplam, oran, birim } = p); }
+  const k = toplam - biten;
+  return `<button class="ss-sinav" data-act="git" data-g="${id}" style="--renk:${renk(id)}">${bas}
+    <span class="ss-is"><span class="ss-kalan">${k ? `<strong>${k}</strong> ${birim} kaldı` : '✓ Hepsi bitti'}</span>
+      <span class="ss-cubuk"><u style="width:${100 * oran}%"></u></span><span class="ss-sayi"><span>${biten}/${toplam}</span><span>%${Math.round(100 * oran)}</span></span></span></button>`;
+}
 function sinavSirasi(g) {
   const gunler = {}; sinavKalan(Object.keys(SINAV_TAKVIM)).forEach(id => { const x = sinavTarihi(id); (gunler[x] = gunler[x] || []).push(id); });
   const l = Object.keys(gunler).sort(); if (!l.length) return '';
@@ -438,8 +450,7 @@ function sinavSirasi(g) {
     return `<div class="ss-gun ${i ? '' : 'sira'}">
       <div class="ss-bas"><b>${t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</b><small>${t.toLocaleDateString('tr-TR', { weekday: 'long' })}</small>
       <span>${f === 0 ? 'Bugün' : f === 1 ? 'Yarın' : `${f} gün`}</span></div>
-      <div class="ss-ders">${gunler[x].map(id => { const ic = `<i>${sinavEmoji(id)}</i><b>${esc(sinavAdi(id))}</b><small>${sinavSaati(id)}</small>`;
-        return id === 'ing' ? `<div class="ss-sinav">${ic}</div>` : `<button class="ss-sinav" data-act="git" data-g="${id}">${ic}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+      <div class="ss-ders">${gunler[x].map(sinavKarti).join('')}</div></div>`; }).join('')}</div>`;
 }
 // Ana ekran açık dururken sınav bitince ders kendiliğinden kalksın
 let sinavIz = ''; const sinavIzi = () => bugun() + Object.keys(SINAV_TAKVIM).filter(id => sinavBitti(id)).join();
@@ -448,15 +459,6 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
   const g = bugun(); let en = null;
   sinavIz = sinavIzi();
   for (const x of Object.keys(SINAV_TAKVIM).filter(id => !sinavBitti(id)).map(sinavTarihi)) { const f = gunFarki(g, x); if (f >= 0 && (en === null || f < en)) en = f; }
-  // Her dersin kendi sınavına kalan gün (Yusuf 2026-12-21)
-  const gunRozet = id => { const x = S.ayar.sinav[id]; if (!x) return ''; const f = gunFarki(g, x);
-    if (f < 0) return '<span class="gun-rozet bitti"><b>✓</b><small>bitti</small></span>';
-    if (f === 0) return '<span class="gun-rozet bugun"><b>📝</b><small>bugün</small></span>';
-    return `<span class="gun-rozet" title="Sınav: ${uzunTarih(x)}"><b>${f}</b><small>gün</small></span>`; };
-  const kartSay = id => { const ks = D.sozel[id].kartlar; return { gor: ks.filter(c => S.kart[c.id]).length, top: ks.length }; };
-  const kutu = (id, alt, oran) => `<button class="genel-kutu" data-act="git" data-g="${id}" style="--renk:${renk(id)}">
-      <span class="emo">${dersEmoji(id)}</span><span class="ad">${esc(kisaAd(id))}<small>${alt}</small></span>
-      ${gunRozet(id)}<span class="mini"><i style="width:${100 * oran}%"></i></span></button>`;
   return `<section class="yolum-bas">
       <h1>Yolum</h1>
       ${en !== null ? `<div class="geri-sayim"><span class="gs-sayi">${en === 0 ? '📝' : en}</span><span class="gs-yazi">${en === 0 ? '<b>Bugün sınav!</b>' : '<b>gün kaldı</b>'}</span></div>` : ''}
@@ -464,10 +466,6 @@ function yolCiz() { // Ana ekran "Yolum": günlük plan yok; her şey önünde
       ${sinavKalan(SAYISAL()).length ? sayisalCubuk(g) : ''}
     </section>
     ${denemeSeridi()}
-    ${sinavKalan(SAYISAL()).length ? '<h3 class="genel-baslik">Evde · video + soru</h3>' : ''}
-    <div class="genel-izgara">${sinavKalan(SAYISAL()).map(id => { const p = dersIlerleme(id); const k = p.toplam - p.biten; return kutu(id, `${k ? `${k} ${p.birim} kaldı` : 'Hepsi bitti ✓'} · ${p.biten}/${p.toplam}`, p.oran); }).join('')}</div>
-    ${sinavKalan(SOZEL).length ? '<h3 class="genel-baslik">Okulda · özet + kart</h3>' : ''}
-    <div class="genel-izgara">${sinavKalan(SOZEL).map(id => { const k = kartSay(id); return kutu(id, `Özet + ${k.top} kart · ${k.gor} kartı gördün`, k.gor / k.top); }).join('')}</div>
     ${bosMu() && YEREL === ANAHTAR ? '<label class="alt-ayar">Yedekten geri yükle<input type="file" accept=".json" data-act="yedekyukle" hidden></label>' : ''}
     ${esitHata > 1 ? '<p class="alt-ayar">⚠️ Son işaretlerin henüz internete kaydolmadı</p>' : ''}
     <button class="alt-ayar" data-act="git" data-g="ayarlar">Ayarlar</button>`;
