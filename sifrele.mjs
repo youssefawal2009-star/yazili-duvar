@@ -72,6 +72,11 @@ for (const d of ['edebiyat', 'din', 'inkilap']) {
     yazilan.add(x[0]); veri[d].ses[i] = `s/${x[0]}`; ses++; }
   veri[d].sesHepsi = veri[d].ses.pop();
 }
+// özet videosu (Yusuf 2027-01-01): kaynak/ozet-video/<ders>.mp4 (tek parça) + <ders>.json = bölüm aralıkları [[başla sn, bitir sn], …]
+for (const d of ['edebiyat', 'din', 'inkilap']) { const kf = `./kaynak/ozet-video/${d}.mp4`; if (!existsSync(yol(kf))) continue;
+  const ar = JSON.parse(readFileSync(yol(`./kaynak/ozet-video/${d}.json`), 'utf8'));
+  if (ar.length !== veri[d].ozet.length) throw new Error(`${d}: ${ar.length} video aralığı, ${veri[d].ozet.length} bölüm`);
+  veri[d].vid = await dosyaSifrele(kf, readFileSync(yol(kf))); veri[d].vidBol = ar; }
 // konu PDF'leri (Yusuf 2026-12-23): kaynak/pdf/uret.mjs → <konu>-not.pdf, <konu>-soru.pdf
 let pdf = 0;
 for (const k of veri.sorular.konular) for (const t of ['not', 'soru']) { const kf = `./kaynak/pdf/${k.id}-${t}.pdf`; if (existsSync(yol(kf))) { (k.pdf = k.pdf || {})[t] = await dosyaSifrele(kf, readFileSync(yol(kf))); pdf++; } }

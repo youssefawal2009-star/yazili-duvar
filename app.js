@@ -280,11 +280,24 @@ function anlatimAc(id) {
   d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Videoyu kapat">✕</button><span class="soluk">Video yükleniyor…</span>'; document.body.appendChild(d);
   videoYukle(d, g.f);
 }
-function videoYukle(d, f) {
-  soruBayt(f, 90000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
+// Sözel özet videosu (Yusuf 2027-01-01): tek dosya; b = -1 tamamı, yoksa sadece o bölümün aralığı (o.vidBol)
+function ozetVideoAc(id, b) {
+  const o = D.sozel[id]; if (!o || !o.vid || document.querySelector('.cozum')) return;
+  sesDur();
+  const d = document.createElement('div'); d.className = 'cozum'; d.style.setProperty('--renk', renk(id));
+  d.innerHTML = '<button class="kapat" data-act="cozumkapat" aria-label="Videoyu kapat">✕</button><span class="soluk">Video yükleniyor…</span>'; document.body.appendChild(d);
+  videoYukle(d, o.vid, b >= 0 ? (o.vidBol || [])[b] : null);
+}
+function videoYukle(d, f, aralik) {
+  soruBayt(f, 300000).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, KEY, new Uint8Array(b, 12))).then(b => {
     if (!d.isConnected) return;
     const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.autoplay = true;
     v.src = d.dataset.u = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
+    if (aralik) { // bölüm: başından başlar, bölüm bitince bir kez durur; devam edilirse sonraki bölüme geçer
+      const [bas, son] = aralik; let durdu = false;
+      v.addEventListener('loadedmetadata', () => { v.currentTime = bas; }, { once: true });
+      v.addEventListener('timeupdate', () => { if (!durdu && v.currentTime >= son && v.currentTime < son + 1.5) { durdu = true; v.pause(); } });
+    }
     d.querySelector('span').replaceWith(v); hizTuslari(d, v); v.play().catch(() => {});
   }).catch(() => { const y = d.querySelector('span'); if (y) y.textContent = 'Video açılamadı (internet?).'; });
 }
@@ -306,6 +319,7 @@ async function sorulariOnbellegeAl() { // arka planda, 4'er 4'er; önbellekte ol
   const hepsi = [...new Set([...D.konular.flatMap(k => k.sorular.map(q => q.f)), ...D.konular.flatMap(k => Object.values(k.pdf || {})), ...sesler, ...D.konular.flatMap(k => k.sorular.map(q => q.coz)), ...Object.values(D.gh).map(g => g.f)].filter(Boolean))];
   const eksik = hepsi.filter(f => !var_.has(f.split('/').pop()));
   for (let i = 0; i < eksik.length; i += 4) await Promise.all(eksik.slice(i, i + 4).map(f => soruBayt(f).catch(() => {})));
+  for (const o of Object.values(D.sozel)) if (o.vid && !var_.has(o.vid.split('/').pop())) await soruBayt(o.vid, 300000).catch(() => {}); // özet videosu büyük: en son, tek başına iner
   // benzer soruların videoları topluca inmez (telefonda yer kaplamasın), izlenen kalır
   const gerekli = new Set([...hepsi, ...D.konular.flatMap(k => k.sorular.flatMap(q => (q.benzer || []).map(b => b.coz)))].filter(Boolean).map(f => f.split('/').pop())); // artık kullanılmayan eski resimleri sil
   (await ob.keys()).forEach(r => { if (!gerekli.has(new URL(r.url).pathname.split('/').pop())) ob.delete(r); });
@@ -491,10 +505,10 @@ function sozelCiz(id) {
   const o = D.sozel[id]; const kd = kartDurumu(id);
   return `<section class="ders-bas" style="--renk:${renk(id)}">
       <div><p class="soluk">${o.ozet.length} bölüm · ${o.kartlar.length} kart</p><h1>${o.emoji} ${esc(o.ad)}</h1></div>
-      <div class="sag-tuslar">${sesVar(id) ? `<button class="btn ikinci" data-act="dinle" data-d="${id}" data-b="-1">${SES.d === id && SES.hepsi ? '⏹ Durdur' : '🔊 Hepsini dinle'}</button>` : ''}<button class="btn ikinci" data-act="pdf" data-d="${id}">📄 PDF indir</button>
+      <div class="sag-tuslar">${o.vid ? `<button class="btn ikinci" data-act="ozetvideo" data-d="${id}" data-b="-1">🎬 Hepsini izle</button>` : ''}${sesVar(id) ? `<button class="btn ikinci" data-act="dinle" data-d="${id}" data-b="-1">${SES.d === id && SES.hepsi ? '⏹ Durdur' : '🔊 Hepsini dinle'}</button>` : ''}<button class="btn ikinci" data-act="pdf" data-d="${id}">📄 PDF indir</button>
       <button class="btn" data-act="kartbasla" data-d="${id}">🃏 Kartlara başla${kd.vadeli + kd.yeni ? ` · ${kd.vadeli + kd.yeni}` : ''}</button>${gorduMu(id) ? `<button class="btn ikinci" data-act="kartsifirla" data-d="${id}">↺ Kartları sıfırla</button>` : ''}</div></section>
     <article class="metin" style="--renk:${renk(id)}">
-      ${o.ozet.map((b, i) => `<h2><span class="no">${pad(i + 1)}</span><span class="h2-ad">${esc(b.h.replace(/^\d+[.)]\s*/, ''))}</span>${(o.ses || [])[i] ? `<button class="ses-tus${SES.d === id && SES.b === i ? ' caliyor' : ''}" data-act="dinle" data-d="${id}" data-b="${i}" aria-label="Bu bölümü dinle">${SES.d === id && SES.b === i ? '⏸' : '🔊'}</button>` : ''}</h2><ul>${b.m.map(m => `<li>${maddeYaz(m)}</li>`).join('')}</ul>`).join('')}
+      ${o.ozet.map((b, i) => `<h2><span class="no">${pad(i + 1)}</span><span class="h2-ad">${esc(b.h.replace(/^\d+[.)]\s*/, ''))}</span>${o.vid && (o.vidBol || [])[i] ? `<button class="ses-tus" data-act="ozetvideo" data-d="${id}" data-b="${i}" aria-label="Bu bölümü izle">🎬</button>` : ''}${(o.ses || [])[i] ? `<button class="ses-tus${SES.d === id && SES.b === i ? ' caliyor' : ''}" data-act="dinle" data-d="${id}" data-b="${i}" aria-label="Bu bölümü dinle">${SES.d === id && SES.b === i ? '⏸' : '🔊'}</button>` : ''}</h2><ul>${b.m.map(m => `<li>${maddeYaz(m)}</li>`).join('')}</ul>`).join('')}
     </article>`;
 }
 
@@ -939,6 +953,7 @@ document.addEventListener('click', e => {
   else if (act === 'kartsifirla') kartSifirla(b.dataset.d);
   else if (act === 'kartbasla') oturumBaslat(b.dataset.d || 'hepsi', false);
   else if (act === 'pdf') ozetPdf(b.dataset.d);
+  else if (act === 'ozetvideo') ozetVideoAc(b.dataset.d, +b.dataset.b);
   else if (act === 'dinle') sesTus(b.dataset.d, +b.dataset.b);
   else if (act === 'sesdur') sesDur();
   else if (act === 'hepsi') oturumBaslat(b.dataset.d || 'hepsi', true);
